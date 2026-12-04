@@ -42,8 +42,13 @@ def eval_episode(env, policy, video=None):
                 alive = u.fail_reason[ids] == 0
                 for k, v in (("end_mm", u.pose_err_mm[ids]), ("end_deg", u.pose_err_deg[ids])):
                     rec.setdefault(k, torch.full((n,), float("nan"), device=dev))[ids] = torch.where(alive, v, torch.full_like(v, float("nan")))
+            if hasattr(u, "eval_extra"):                                 # 재파지 (G 계열) 지표
+                for k, v in u.eval_extra(ids).items():
+                    rec.setdefault(k, torch.full((n,), float("nan"), device=dev))[ids] = v
         orig(env_ids)
 
+    if hasattr(u, "set_eval"):
+        u.set_eval(True)
     try:
         with torch.inference_mode():                                     # env 버퍼가 inference tensor 라 reset 도 이 안에서 해야 한다
             obs, _ = env.reset()
@@ -56,6 +61,8 @@ def eval_episode(env, policy, video=None):
                     break
     finally:
         u._reset_idx = orig
+        if hasattr(u, "set_eval"):
+            u.set_eval(False)                                            # 부른 쪽 (learn_with_eval) 이 _stagger_restart 로 reset 한다
         if video is not None:
             video.close_video()
     done = ~torch.isnan(rec["success"])
@@ -73,6 +80,11 @@ def eval_episode(env, policy, video=None):
                           "eval/end_mm_p90": float(em.quantile(0.9)), "eval/end_deg_p90": float(ed.quantile(0.9)),
                           "eval/end_in10": float(((em < 10) & (ed < 10)).float().mean()), "eval/end_in6": float(((em < 6) & (ed < 6)).float().mean()),
                           "eval/end_in3": float(((em < 3.3) & (ed < 3.5)).float().mean())})
+    for k in [k for k in r if k.startswith("g_")]:                       # ok* 는 전체 비율, 나머지는 중앙값 (+ 끝 거리 p90)
+        v = r[k][torch.isfinite(r[k])]
+        extra["eval/" + k] = (m(v) if k.startswith("g_ok") else float(v.median())) if v.numel() else float("nan")
+        if k == "g_end_mm" and v.numel():
+            extra["eval/g_end_mm_p90"] = float(v.quantile(0.9))
     return {**extra, "eval/success": m(r["success"]), "eval/press_peak_mm": m(r["btn_mm"]), "eval/hold_s": m(r["hold_s"]),
             "eval/fail_drop": m((r["fail"] == 1).float()), "eval/fail_tilt": m((r["fail"] == 2).float()), "eval/fail_force": m((r["fail"] == 3).float()),
             "eval/episode_s": m(r["steps"]) * float(u.step_dt), "eval/success_time_s": m(r["steps"][ok]) * float(u.step_dt), "eval/torque_sum_nms": m(r["torque_sum"]),
@@ -141,6 +153,10 @@ def learn_with_eval(runner, env, max_iterations: int, interval: int, video_dir: 
                     it, 100 * res["eval/success"], ok, res["eval/n"], res["eval/episode_s"], res["eval/success_time_s"], res["eval/press_peak_mm"], res["eval/hold_s"], 100 * res["eval/fail_drop"],
                     100 * res["eval/fail_tilt"], 100 * res["eval/fail_force"], "성공" if res["eval/env0_success"] > 0.5 else "실패", time.time() - t0,
                     ", 영상 " + path if path else ""), flush=True)
+                if "eval/g_end_mm" in res:
+                    print("[evalG] iter %d: 성공 %.1f %% (2 mm 5 deg 1 초), 1/2/3/5 mm %.1f / %.1f / %.1f / %.1f %%, 끝 거리 중앙 %.2f mm (p90 %.1f), 최소 거리 %.2f mm, 기울기 %.1f deg, 시작 %.1f mm, 걸린 시간 %.1f s, 높이 변화 %.1f mm, 학습 난이도 %.0f mm" % (
+                        it, 100 * res["eval/success"], *(100 * res["eval/g_ok%d" % q] for q in (1, 2, 3, 5)), res["eval/g_end_mm"], res["eval/g_end_mm_p90"], res["eval/g_min_mm"],
+                        res["eval/g_end_deg"], res["eval/g_start_mm"], res["eval/g_time_s"], res["eval/g_dz_mm"], env.unwrapped.cfg.g_levels_mm[env.unwrapped.level]), flush=True)
                 if "eval/pose_in" in res:                                # H 계열: 1 순위 지표 (track_best.py 가 이 줄로 best 를 고른다)
                     print("[eval6] iter %d: 범위 안 %.1f %%, 위치 오차 %.1f mm, 자세 오차 %.1f deg, 누르는 동안 범위 안 %.1f %%, 3지 토크 합 %.2f N·m·s" % (
                         it, 100 * res["eval/pose_in"], res["eval/pose_mm"], res["eval/pose_deg"], 100 * res["eval/pose_click_in"], res["eval/torque_three"]), flush=True)

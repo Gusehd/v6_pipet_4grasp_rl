@@ -15,7 +15,12 @@
 
 ## 상태 (2026-12-04)
 
-앞 과제의 코드와 에셋을 옮겨 온 단계다. 이 과제용 환경 (목표를 매번 뽑는 goal-conditioned env) 은 아직 없다.
+계획서: `docs/plan_regrasp_1204.html`. 1차 teacher 두 개 (3지 / 손 전체) 를 12-04 저녁에 학습 시작했다. 결과는 아직 없다.
+
+- 규칙 동작 (집기 -> 고쳐 잡기 -> 팁 위 -> 내려가 원 그리기 -> 들어올리기) 을 sim 에서 재생: 팁 위까지 잘 쥐고 간 비율 약 50 - 58 %
+- 손목 보정: CES 자세 그대로면 sim 의 피펫이 12° 기울어 (실기 사진은 거의 수직) 끼우기 자세의 손목만 되돌렸다 (`insert_path.py wrist_fix`) -> 중앙 3.5°
+- 기준 (행동 0, 목표 반경 5 mm, 512 에피소드): 성공 8.2 %, 끝 거리 중앙 5.4 mm. 성공 = 끝 1 초 동안 2 mm, 5° 안 (가정한 기준)
+- 팁은 아직 부딪히지 않는다 (목표는 점). 팔 속도는 추정값
 
 ## 실행
 
@@ -31,6 +36,22 @@ uv pip install -e source/pipet_regrasp --no-deps      # 처음 한 번
 
 - 손 토크 한계는 0.92 N·m (2026-12-04 결정, `configs/sim_lab.yaml hand_actuator`). 환경변수를 따로 줄 필요 없다
 - 저장본 (`logs/`) 은 git 에 없다. `env_h1q`, `env_h3`, `env_h2` 는 저장본이 있어야 돈다
+
+```bash
+# 재파지 학습 (순서대로)
+~/IsaacLab_3.0.0/isaaclab.sh -p scripts/regrasp_snapshots.py --headless --num_envs 2048 --rounds 2     # 시작 상태 logs/regrasp/snap_ready.pt
+TASK=Pipet-Regrasp-G1-Direct-v0 RUN=G1_teacher nohup setsid bash scripts/regrasp_train.sh > logs/regrasp/run_G1_teacher.log 2>&1 &
+python scripts/wandb_follow.py logs/rsl_rl/regrasp/<run 폴더>      # 기록을 wandb (프로젝트 pipet_regrasp) 로
+~/IsaacLab_3.0.0/isaaclab.sh -p scripts/regrasp_eval.py --headless --num_envs 1024 --rounds 2 --checkpoint <model.pt> --r 5 0 10   # checkpoint 없으면 행동 0
+
+# 규칙 동작 재생 영상
+~/IsaacLab_3.0.0/isaaclab.sh -p scripts/insert_rollout.py --headless --num_envs 512
+~/IsaacLab_3.0.0/isaaclab.sh -p scripts/insert_render.py --headless --enable_cameras --out logs/insert/insert_rule.mp4
+```
+
+task: `Pipet-Regrasp-G1-Direct-v0` (3지 12 관절), `Pipet-Regrasp-G1All-Direct-v0` (20 관절), `Pipet-Insert-Rule-Direct-v0` (규칙 동작, 정책 없음).
+코드: `tasks/grasp3_press/` 의 `regrasp_cfg.py`, `env_regrasp.py`, `env_insert.py`, `insert_path.py`, `rewards/regrasp.py`.
+설정 파일에서 env 코드를 import 하지 말 것: Kit 이 켜질 때 죽는다 (`regrasp_cfg.py` 머리말).
 
 ## 폴더
 

@@ -44,6 +44,16 @@ class RewardsCfg:
     pose_rot_scale_deg: float = 5.0
     pose_coarse: float = 0.0        # > 0 이면 위 두 항을 (exp(−x/눈금) + exp(−x/(pose_coarse x 눈금))) / 2 로: 멀리서도 기울기가 있게 (exp(−3) = 0.05 라 30 mm 에서는 신호가 거의 없다)
 
+    # ---------- 노즐을 목표 원 중심에 (G 계열 = 재파지, 2026-12-04). e = 노즐-목표 xy 거리 [mm], th = 수직에서 벗어난 각 [deg], env_regrasp 가 잰다 ----------
+    w_noz_xy: float = 0.0           # + w x (exp(−e / noz_fine_mm) + exp(−e / noz_coarse_mm)) / 2
+    noz_fine_mm: float = 3.0
+    noz_coarse_mm: float = 12.0
+    w_noz_tilt: float = 0.0         # + w x exp(−max(th − noz_tilt_free_deg, 0) / noz_tilt_scale_deg)
+    noz_tilt_free_deg: float = 4.0  # 10 mm 옮기려면 약 3.8° 기울어야 해서 여기까지는 깎지 않는다
+    noz_tilt_scale_deg: float = 3.0
+    w_noz_in: float = 0.0           # + w x [e < g_tol_mm 이고 th < g_tol_deg]
+    w_noz_z: float = 0.0            # − w x min(|시작 때 대비 노즐 높이 변화| / 5 mm, 1)
+
     # ---------- 누르기 ----------
     w_pre_press: float = 0.0        # 딸깍 구간 전 매 step − w x min(버튼 눌림 / pressed_m, 1): 미리 누르지 않게
     w_click_depth: float = 0.0      # 딸깍 구간 매 step + w x min(버튼 눌림 / pressed_m, 1)

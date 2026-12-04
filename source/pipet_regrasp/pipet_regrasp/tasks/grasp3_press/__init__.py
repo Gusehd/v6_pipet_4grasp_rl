@@ -472,3 +472,25 @@ gym.register(
         "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
     },
 )
+
+for _id, _cfg in (("Pipet-Regrasp-G1-Direct-v0", "RegraspEnvCfg"), ("Pipet-Regrasp-G1All-Direct-v0", "RegraspAllEnvCfg")):   # 2026-12-04 재파지: 3지 / 손 전체
+    gym.register(
+        id=_id,
+        entry_point=f"{__name__}.env_regrasp:RegraspEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"{__name__}.regrasp_cfg:{_cfg}",
+            "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
+            "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
+        },
+    )
+
+gym.register(   # 2026-12-04: 규칙 기반 전체 동작 (집기 ~ 팁 위에서 원 그리기 ~ 올라오기), 정책 없음
+    id="Pipet-Insert-Rule-Direct-v0",
+    entry_point=f"{__name__}.env_insert:Grasp3PressInsertEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.regrasp_cfg:Grasp3PressInsertEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+    },
+)

@@ -110,6 +110,27 @@ def pose(env, rc, s):
     return torch.nan_to_num(r) * env.pose_on
 
 
+# ---------- 노즐을 목표 원 중심에 (G 계열) ----------
+@term("noz_xy", "w_noz_xy")
+def noz_xy(env, rc, s):
+    return rc.w_noz_xy * 0.5 * (torch.exp(-env.g_e / rc.noz_fine_mm) + torch.exp(-env.g_e / rc.noz_coarse_mm))
+
+
+@term("noz_tilt", "w_noz_tilt")
+def noz_tilt(env, rc, s):
+    return rc.w_noz_tilt * torch.exp(-(env.g_th - rc.noz_tilt_free_deg).clamp(min=0.0) / rc.noz_tilt_scale_deg)
+
+
+@term("noz_in", "w_noz_in")
+def noz_in(env, rc, s):
+    return rc.w_noz_in * env.g_in.float()
+
+
+@term("noz_z", "w_noz_z")
+def noz_z(env, rc, s):
+    return -rc.w_noz_z * (env.g_dz.abs() / 5.0).clamp(max=1.0)
+
+
 # ---------- 누르기 ----------
 @term("click_depth", "w_click_depth")
 def click_depth(env, rc, s):

@@ -72,6 +72,17 @@ class RmaPPORunnerCfg(RslRlOnPolicyRunnerCfg):
 
 
 @configclass
+class RegraspRmaPPORunnerCfg(RmaPPORunnerCfg):
+    """재파지 teacher (2026-12-04): 8 초 에피소드, 앞 과제 H1q 와 같은 값 (32 step, gamma 0.995)."""
+    num_steps_per_env = 32
+    max_iterations = 1000
+    experiment_name = "regrasp"
+
+    def __post_init__(self):
+        self.algorithm.gamma = 0.995
+
+
+@configclass
 class RmaAdaptAlgorithmCfg(RslRlDistillationAlgorithmCfg):
     class_name: str = "pipet_regrasp.rl.rma:RmaAdapt"
     num_learning_epochs: int = 1                 # HORA: env step 하나에 Adam 한 번

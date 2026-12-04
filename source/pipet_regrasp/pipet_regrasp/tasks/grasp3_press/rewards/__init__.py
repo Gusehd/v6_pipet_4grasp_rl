@@ -11,8 +11,9 @@
 """
 from .cfg import RewardsCfg  # noqa: F401
 from .hold3 import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards  # noqa: F401
+from .regrasp import G1Rewards  # noqa: F401
 from .press5 import R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards  # noqa: F401
 
-DESIGNS = {c().name: c for c in (R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, O2Rewards, H1Rewards, H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H2Rewards, H2cRewards, H2fRewards, H2tRewards, H3Rewards, H3TRewards)}
+DESIGNS = {c().name: c for c in (R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, O2Rewards, H1Rewards, H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H2Rewards, H2cRewards, H2fRewards, H2tRewards, H3Rewards, H3TRewards, G1Rewards)}
 for _n, _c in DESIGNS.items():                                           # 설계끼리 물려받지 않는다 (한 설계의 값은 그 class 안에 다 있다)
     assert _c.__bases__ == (RewardsCfg,), "보상 설계 %s 는 RewardsCfg 를 직접 물려받아야 한다" % _n
