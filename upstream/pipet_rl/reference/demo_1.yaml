@@ -1,0 +1,283 @@
+# tools/extract_demo1.py 가 만든 파일 - 직접 고치지 않는다
+units: {hand: 'deg x20 [Thumb J0-3, Index, Middle, Ring, Pinky] (실기 오른손 좌표)', arm_joint: 'deg [J1..J6]', arm_tcp: '[x, y, z, rx, ry, rz] mm / deg, base frame, tool 0'}
+settings: {ARM_SPEED: 10, HAND_CUR: 300, HAND_RAMP_TICK_MS: 10}
+arm_poses:
+  home: [-18.952, -78.756, 71.829, 7.434, 33.822, 87.681]
+arm_tcp_poses:
+  approach: [-561.135, -3.0, 233.648, 98.445, -88.081, -61.213]
+  lifting: [-561.135, -3.0, 433.648, 98.445, -88.081, -61.213]
+  rdy_tip_insert: [-561.135, -3.0, 433.648, 0.0, -55.0, 35.0]
+  move_tip: [-353.0, -114.0, 433.648, 0.0, -55.0, 35.0]
+  tip_down: [-353.0, -114.0, 177.0, 0.0, -55.0, 35.0]
+  tip_find1: [-348.0, -119.0, 177.0, 0.0, -55.0, 35.0]
+  tip_find2: [-353.0, -124.0, 177.0, 0.0, -55.0, 35.0]
+  tip_find3: [-358.0, -124.0, 177.0, 0.0, -55.0, 35.0]
+  tip_deep: [-353.0, -114.0, 168.0, 0.0, -55.0, 35.0]
+  move_suction: [-200.0, -299.0, 433.648, 0.0, -55.0, 35.0]
+  suction_down: [-200.0, -299.0, 188.648, 0.0, -55.0, 35.0]
+  move_ejection: [-63.0, -437.0, 433.648, 0.0, -55.0, 35.0]
+  ejection_down: [-63.0, -437.0, 188.648, 0.0, -55.0, 35.0]
+  move_remove_tip: [-38.0, -692.0, 433.648, 98.445, -88.081, -61.213]
+  remove_tip_down: [-38.0, -692.0, 360.0, 98.445, -88.081, -61.213]
+  back: [-501.135, 57.0, 433.648, 98.445, -88.081, -61.213]
+  down: [-501.135, 57.0, 263.648, 98.445, -88.081, -61.213]
+  front: [-576.135, -18.0, 263.648, 98.445, -88.081, -61.213]
+  finish: [-576.135, -18.0, 233.648, 98.445, -88.081, -61.213]
+  restart: [-556.135, 12.0, 253.648, 98.445, -88.081, -61.213]
+hand_poses:
+  zero: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  open: [10.0, -45.0, 0.0, 0.0, 15.0, 10.0, 5.0, 5.0, 0.0, 10.0, 5.0, 5.0, -10.0, 10.0, 5.0, 5.0, -15.0, 20.0, 5.0, 5.0]
+  fist: [60.0, -30.0, 70.0, 60.0, 10.0, 50.0, 60.0, 60.0, 0.0, 50.0, 60.0, 60.0, -5.0, 50.0, 60.0, 60.0, -15.0, 40.0, 70.0, 70.0]
+  point: [60.0, -30.0, 70.0, 60.0, 15.0, 10.0, 5.0, 5.0, 0.0, 50.0, 60.0, 60.0, 0.0, 50.0, 60.0, 60.0, -5.0, 15.0, 70.0, 70.0]
+  thumbs_up: [0.0, 0.0, 10.0, 10.0, 15.0, 50.0, 60.0, 60.0, 0.0, 50.0, 60.0, 60.0, -5.0, 50.0, 60.0, 60.0, -15.0, 15.0, 70.0, 70.0]
+  ready: [90.0, -90.0, 30.0, 25.0, -10.0, 0.0, 0.0, 0.0, -15.0, 0.0, 0.0, 0.0, -20.0, 0.0, 0.6, 0.0, -20.0, 0.0, 0.0, 0.0]
+  grasp0: [70.0, -100.0, 35.0, 25.0, 3.5, 45.0, 75.0, 55.0, -65.0, 0.5, 0.8, 0.7, -70.0, 0.0, 0.6, 0.0, -75.0, 0.0, 0.0, 0.0]
+  grasp1: [70.0, -100.0, 35.0, 25.0, 3.5, 45.0, 75.0, 65.0, -35.0, 60.0, 60.0, 25.0, -40.0, 60.0, 70.0, 35.0, -45.0, 0.0, 0.0, 0.0]
+  grasp2: [70.0, -100.0, 35.0, 25.0, 3.5, 45.0, 75.0, 65.0, -35.0, 60.0, 60.0, 25.0, -40.0, 60.0, 70.0, 45.0, -45.0, 65.0, 70.0, 40.8]
+  index_out: [70.0, -110.0, 35.0, 5.0, 3.5, 45.0, 60.0, 0.0, -35.0, 60.0, 60.0, 25.0, -40.0, 60.0, 70.0, 45.0, -45.0, 65.0, 70.0, 60.8]
+  index_out2: [70.0, -110.0, 35.0, 30.0, 3.5, 45.0, 60.0, 0.0, -35.0, 60.0, 60.0, 25.0, -40.0, 60.0, 70.0, 45.0, -45.0, 65.0, 70.0, 60.8]
+  pick: [70.0, -110.0, 25.0, 55.0, 3.5, 40.0, 65.0, 0.0, -55.0, 60.0, 40.0, 10.0, -55.0, 93.0, 35.0, 30.0, -28.0, 97.0, 50.0, 10.0]
+  up: [65.0, -110.0, 25.0, 50.0, 40.0, 50.0, 50.0, 10.0, -20.0, 80.0, 40.0, 30.0, -20.0, 80.0, 40.0, 30.0, -15.0, 90.0, 40.0, 10.0]
+  grasp3: [65.0, -110.0, 65.0, 30.0, 0.0, 0.0, 40.0, 0.0, -20.0, 80.0, 50.0, 45.0, -20.0, 90.0, 60.0, 30.0, -15.0, 90.0, 60.0, 35.0]
+  grasp3.5: [60.0, -110.0, 70.0, 30.0, 5.0, -10.0, -10.0, 65.0, -55.0, 88.0, 33.0, 50.0, -55.0, 93.0, 45.0, 40.0, -50.0, 97.0, 60.0, 15.0]
+  grasp4: [5.0, -83.0, 30.0, 22.0, -8.0, -0.0, 40.0, 65.0, -55.0, 88.0, 33.0, 50.0, -55.0, 93.0, 45.0, 40.0, -50.0, 97.0, 60.0, 25.0]
+  rdy_tip_insert: [5.0, -83.0, 65.0, 20.0, 10.0, -10.0, 5.0, 65.0, -55.0, 100.0, 50.0, 50.0, -55.0, 100.0, 55.0, 40.0, -50.0, 100.0, 65.0, 30.0]
+  rdy_push_button: [5.0, -75.0, 30.0, 22.0, -11.0, 20.0, 40.0, 65.0, -55.0, 88.0, 33.0, 80.0, -55.0, 93.0, 45.0, 60.0, -50.0, 97.0, 60.0, 55.0]
+  rdy_push_button2: [20.0, -110.0, 70.0, 30.0, -11.0, -5.0, 0.0, 0.0, -55.0, 88.0, 33.0, 80.0, -55.0, 93.0, 45.0, 60.0, -50.0, 97.0, 60.0, 55.0]
+  rdy_push_button3: [5.0, -83.0, 30.0, 22.0, 15.0, -5.0, 0.0, 0.0, -55.0, 88.0, 33.0, 80.0, -55.0, 93.0, 45.0, 60.0, -50.0, 97.0, 60.0, 55.0]
+  push_button: [0.0, -110.0, 70.0, 32.0, -11.0, 18.0, 80.0, 65.0, -55.0, 88.0, 33.0, 80.0, -55.0, 93.0, 45.0, 60.0, -50.0, 97.0, 60.0, 55.0]
+  rdy_push_tip: [20.0, -70.0, 30.0, 90.0, 5.0, 18.0, 0.0, 0.0, -55.0, 50.0, 40.0, 80.0, -55.0, 50.0, 50.0, 60.0, -45.0, 55.0, 65.0, 45.0]
+  rdy_push_tip2: [15.0, -70.0, 30.0, 90.0, -11.0, -5.0, 0.0, 0.0, -55.0, 50.0, 40.0, 80.0, -55.0, 50.0, 50.0, 60.0, -45.0, 55.0, 65.0, 45.0]
+  push_tip: [15.0, -70.0, 90.0, 80.0, 5.0, 15.0, 0.0, 0.0, -55.0, 50.0, 40.0, 80.0, -55.0, 50.0, 50.0, 70.0, -45.0, 55.0, 65.0, 55.0]
+  regrasp1: [70.0, -100.0, 0.0, 25.0, 3.5, 45.0, 75.0, 65.0, -35.0, 60.0, 60.0, 25.0, -40.0, 60.0, 70.0, 35.0, -45.0, 0.0, 0.0, 0.0]
+  regrasp0: [90.0, -90.0, 35.0, 55.0, 3.5, 45.0, 75.0, 65.0, -15.0, 0.5, 0.8, 0.7, -20.0, 0.0, 0.6, 0.0, -25.0, 0.0, 0.0, 0.0]
+skipped_poses: [HAND_POSES.thumb_squeeze_base, HAND_POSES.index_squeeze_base]
+used:
+  hand: [grasp0, grasp1, grasp2, grasp3, grasp4, index_out, index_out2, pick, push_button, push_tip, rdy_push_button, rdy_push_button2, rdy_push_button3, rdy_push_tip, rdy_tip_insert, ready, regrasp0, regrasp1,
+    up]
+  arm_tcp: [approach, back, down, ejection_down, finish, front, lifting, move_ejection, move_remove_tip, move_suction, move_tip, rdy_tip_insert, remove_tip_down, restart, suction_down, tip_deep, tip_down,
+    tip_find1, tip_find2, tip_find3]
+sequence:
+- {dev: hand, op: torque_off}
+- dev: arm
+  op: movej
+  args: [home]
+  vel: 60
+  near: 2.0
+- dev: wait
+  op: wait
+  args: [1.0]
+- dev: hand
+  op: pose
+  args: [ready]
+  ms: 500
+- {dev: hand, op: wait_arrive, timeout: 60.0}
+- dev: arm
+  op: movel
+  args: [approach]
+  vel: 100
+- dev: hand
+  op: pose
+  args: [grasp0]
+  ms: 1500
+- dev: arm
+  op: movel
+  args: [lifting]
+  vel: 100
+- dev: hand
+  op: pose
+  args: [grasp1]
+  ms: 500
+- dev: hand
+  op: pose
+  args: [grasp2]
+  ms: 500
+- dev: hand
+  op: pose
+  args: [index_out]
+  ms: 1500
+- dev: hand
+  op: pose
+  args: [index_out2]
+  ms: 500
+- dev: hand
+  op: pose
+  args: [pick]
+  ms: 1500
+- dev: hand
+  op: pose
+  args: [up]
+  ms: 1500
+  index_cur: 800
+  hold_s: 10.0
+- {dev: hand, op: wait_arrive, timeout: 60.0, push_deg: 15.0}
+- dev: wait
+  op: wait
+  args: [1.0]
+- dev: hand
+  op: pose
+  args: [grasp3]
+  ms: 1500
+  cur: 300
+- dev: hand
+  op: pose
+  args: [grasp4]
+  ms: 1500
+- dev: hand
+  op: pose
+  args: [rdy_tip_insert]
+  ms: 1500
+  cur: 400
+- dev: arm
+  op: movel
+  args: [rdy_tip_insert]
+  vel: 50
+- dev: arm
+  op: movel
+  args: [move_tip]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [tip_down]
+  vel: 30
+- dev: arm
+  op: movec
+  args: [tip_find1, tip_find2]
+  vel: 10
+- dev: arm
+  op: movec
+  args: [tip_find3, tip_down]
+  vel: 10
+- dev: wait
+  op: wait
+  args: [1.0]
+- dev: arm
+  op: movel
+  args: [tip_deep]
+  vel: 15
+- dev: arm
+  op: movel
+  args: [move_tip]
+  vel: 30
+- dev: arm
+  op: movel
+  args: [move_suction]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [suction_down]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [rdy_push_button]
+  ms: 1000
+- dev: hand
+  op: pose
+  args: [push_button]
+  ms: 500
+- dev: hand
+  op: pose
+  args: [rdy_push_button2]
+  ms: 500
+- dev: arm
+  op: movel
+  args: [move_suction]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [move_ejection]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [ejection_down]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [rdy_push_button]
+  ms: 1000
+- dev: hand
+  op: pose
+  args: [push_button]
+  ms: 500
+- dev: hand
+  op: pose
+  args: [rdy_push_button2]
+  ms: 500
+- dev: arm
+  op: movel
+  args: [move_ejection]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [rdy_push_button3]
+  ms: 500
+- dev: arm
+  op: movel
+  args: [move_remove_tip]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [rdy_push_tip]
+  ms: 1000
+- dev: arm
+  op: movel
+  args: [remove_tip_down]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [push_tip]
+  ms: 500
+  thumb_cur: 800
+- dev: hand
+  op: pose
+  args: [rdy_push_tip]
+  ms: 500
+  cur: 300
+- dev: arm
+  op: movel
+  args: [move_remove_tip]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [lifting]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [rdy_push_button]
+  ms: 1000
+- dev: hand
+  op: pose
+  args: [regrasp1]
+  ms: 1000
+- dev: hand
+  op: pose
+  args: [regrasp0]
+  ms: 1000
+- dev: arm
+  op: movel
+  args: [back]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [down]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [front]
+  vel: 70
+- dev: arm
+  op: movel
+  args: [finish]
+  vel: 70
+- dev: hand
+  op: pose
+  args: [ready]
+  ms: 500
+- dev: arm
+  op: movel
+  args: [restart]
+  vel: 70
+- dev: wait
+  op: wait
+  args: [1.0]
+source: {file: demo_1_motion_sequence.py, commit: e73d73b}

@@ -1,0 +1,206 @@
+# Isaac Lab 에서 upstream configs/sim.yaml 과 다르게 쓰는 값. 나머지는 upstream 값 그대로 (pipet_regrasp/scene_cfg.py).
+# 2026-11-17 사용자 결정. 근거: scripts/replay_demo1.py --until grasp2 (TODO.md L2 표)
+
+# 물리 주기 [Hz]. upstream 은 120 Hz x substep 2. Lab 에는 substep 이 없어 120 Hz 하나로 한다 (PLAN "물리 120 Hz").
+physics_hz: 120
+
+# 전역 마찰 (static = dynamic, 모든 강체: 손 패드·피펫·거치대). upstream 은 손 패드 0.5, 피펫 0.5 (둘 다 가정값).
+# Lab 에서 0.5 / 0.8 은 demo_1 grasp0 -> lifting 에서 걸이가 빠져 피펫이 떨어졌다. 1.0 에서 +16.3 cm, 기울기 5.8° 로
+# 팀원 Isaac Gym 결과 (+16.6 cm, 14°) 와 가깝다. 팀원에게 확인 요청 중. 걸이 들기가 마찰에 매우 민감하다는 점에 주의.
+assumed: true
+friction: 1.0
+
+# 손 모델 (2026-11-18 사용자: 손만은 Gym 과 달라도 된다. 피펫·팔·거치대는 그대로).
+#   v6_f_r     : 동료 (실기 손으로 Isaac Sim 학습 중) 최신 URDF/USD (assets/usd/V6_F_R) -> scripts/build_robot_urdf.py
+#   v6_force_r : 팀원 URDF (upstream generated/fr5_v6_force_r.urdf). 엄지 관절 위치가 실물과 달라 엄지 끝이 10–27 mm 어긋난다
+hand_model: v6_f_r
+
+# 로봇 자기 충돌 (upstream 은 끔 -> 손가락끼리 뚫고 지나감). 동료 V6 학습 설정은 켬
+self_collision: true
+
+# 손 관절 armature [kg·m²] = 모터 회전자 관성 × 감속비². 동료 설정 0.01 (가벼운 손가락 link 안정화)
+hand_armature: 0.01
+
+# 손 모터 값 (2026-11-27 동료의 실물 측정값: 2026-10-19, VRD-90, cube_reorientation_v6 의 allegro_hand_v6.py. 20 관절 모두 같은 값).
+#   강성: 정지 상태에서 전류 ÷ 오차가 모든 관절에서 2.23 – 2.62 N·m/rad. 감쇠: 0.5 – 8 Hz 사인 입력에 맞춘 값 (데이터시트 유도값 4.76 / 0.135 의 절반).
+#   그 전 값 (upstream sim.yaml 강성 2.32 · 감쇠 0.05 가정값) 으로 돌리려면 환경변수 HAND_ACTUATOR=upstream (2026-11-27 까지 학습한 O2 · H1 묶음을 재생 · 평가할 때).
+# 2026-11-27 사용자: 강성 · 감쇠 두 값만 바꾼다 (main 7e5cc44 와 같은 키). 동료가 같이 준 armature 0.00016 · 속도 한계 2.5 rad/s · 토크 한계 0.23 N·m 는 넣지 않는다:
+#   같은 날 실기 20 회 (pipet_rl_deploy/exp_log/20261127_1411) 에서 14 관절이 2.5 rad/s 를, 20 관절 모두 0.23 N·m (전류 x 1.125) 를 넘었다 (최대 6.9 rad/s, 0.85 N·m).
+# 2026-11-30 사용자: armature 0.00016 · 토크 한계 0.23 N·m 를 넣는다 (속도 한계는 계속 뺀다). 근거 = 스캔 피펫 R14 규칙 동작 512 env (docs/exp_log_scan.md A1):
+#   armature 0.01 -> 0.00016 이면 끝까지 들고 있음 44 -> 62 %, + 토크 0.92 -> 0.23 이면 69 % 이고 엄지가 캡에 막히는 env (J2 < 70°) 0 -> 15 % (실기는 늘 62° 에서 막힘). 속도 한계 2.5 는 효과 없음.
+#   주의: 11-27 실기 로그의 토크 추정 (전류 x 1.125) 은 0.23 을 넘는다 (최대 0.85 N·m) -> 11-30 실기 로그로 엄지 토크를 다시 확인한다.
+#   11-30 전 학습한 run (O2s_ft, H 계열 전부) 을 재생 · 평가할 때: HAND_ACT_SET="armature=0.01,effort_limit=0.92"
+hand_actuator:
+  stiffness: 2.4          # N·m / rad
+  damping: 0.068          # N·m·s / rad
+  armature: 0.00016       # kg·m² (동료 실측. 위 hand_armature 0.01 을 덮는다)
+  effort_limit: 0.92      # N·m. 2026-12-04 사용자 결정 (이 레포): 0.92 (upstream torque_limit_nm 과 같음, 앞 과제 마지막 정책들과 같음). 동료 실측은 0.23 이지만 실기 로그에서 최대 0.85 N·m 이 나왔다
+
+# 자기 충돌 쌍 (self_collision: true 일 때). all = 손가락끼리 모두, thumb = 엄지 <-> 다른 손가락만 (검지–소지끼리는 끔).
+# 속도 (4096 env, 랜덤 행동): 자기 충돌 끔 26k, thumb 13.6k, all 8.4k env-step/s (2026-11-18). 문제였던 겹침은 엄지-검지
+self_collision_pairs: all     # 2026-11-23 사용자: 손가락 link 끼리 충돌을 켠다 (그 전: thumb = 엄지 <-> 다른 손가락만, 검지–소지끼리는 꺼져 있었다)
+
+# 피펫 모델 (2026-11-20 사용자: 실물 사진의 이젝터는 긴 흰색 연장 패들 - 엄지가 잘 누르게 버튼을 길게).
+#   upstream : 팀원 pipette.urdf 그대로 (패들 14 mm. 팀원이 2026-11-17 에 34 -> 14 로 줄임)
+#   long     : 패들만 아래 치수로 다시 만든 것 (scripts/build_pipette_urdf.py -> convert_assets.py --only pipette_long)
+# 근거 run: logs/train_T3_teacher_rma.log (패들 14 mm, 성공 10 mm 1 초 기준) 1000 회 성공 0 %, 버튼 눌림 0 mm
+# 2026-11-20 결과: long (34 mm) 은 지금 쥐기 참조 자세와 부딪혀 baseline 에서 피펫이 47° 기울고 버튼 0.03 mm (upstream 은 4.7 mm).
+#   쥐기 자세 480 가지 탐색 (logs/search_long.log) 도 성공 0, 최대 5.8 mm. 엄지 끝이 패들 중심선에서 옆 (y) 으로 25–38 mm 벗어나
+#   있는 것이 먼저다 (scripts/diag_thumb_paddle.py, logs/diag_up.log). 그래서 기본은 upstream 으로 둔다
+pipette_model: scan   # 2026-12-04 이 레포: 실물 스캔 피펫이 기본 (v6_core_rl 은 real 이 기본이고 PIPET_MODEL=scan 으로 켰다). real 등 옛 변형의 에셋은 가져오지 않았다
+# 변형 (모두 assumed: 사진 비율 추정. 실측하면 고친다). 식은 pipet_regrasp/pipette_variant.py. 실험 때는 환경변수 PIPET_MODEL 이 먼저다
+#   length_m 뿌리에서 바깥 끝까지 (34 mm = upstream build_pipette.py 의 원래 값) / width_m (upstream 20 mm) / thickness_m (upstream 6 mm)
+#   yaw_deg 패들을 피펫 축 둘레로 돌린 각 (0 = upstream 의 -x, 음수 = 엄지가 내려오는 +y 쪽)
+#   press_from_tip_m 엄지가 누르는 점 = 패들 윗면, 바깥 끝에서 이만큼 안쪽 (shaping·관측의 '엄지 -> 버튼' 기준점)
+# 2026-11-21 결과 (scripts/search_paddle_grasp.py, 변형마다 env 2048 x 엄지 4 관절 ±35° 무작위·시점 2 가지, logs/paddle_search/*_r1.json):
+#   upstream, long, wide, yaw45, yaw45w, yaw25w, yaw65w 모두 성공 (10 mm 1 초) 0. 손 전체를 피펫 둘레로 ±60° 돌려도 0.
+#   10 mm 까지 눌린 env 는 변형마다 0–10 개뿐이고 눌린 시간 중앙 0.06–0.08 s (순간), 그때 피펫이 손 안에서 7.5 mm 밀림 (기준 5 mm).
+#   길이 34 mm 변형은 baseline 에서 피펫이 30–42° 기운다 (upstream 20°). -> 패들 모양·엄지 자세만으로는 안 됨. 기본은 upstream 유지
+pipette_variants:
+  long:    {length_m: 0.034, width_m: 0.020, yaw_deg: 0,   press_from_tip_m: 0.010}
+  wide:    {length_m: 0.034, width_m: 0.040, yaw_deg: 0,   press_from_tip_m: 0.010}   # 2 안: 폭만 넓게
+  yaw45:   {length_m: 0.034, width_m: 0.020, yaw_deg: -45, press_from_tip_m: 0.010}   # 1 안: 엄지 쪽으로 돌림
+  yaw45w:  {length_m: 0.034, width_m: 0.030, yaw_deg: -45, press_from_tip_m: 0.010}   # 1 + 2 안
+  yaw25w:  {length_m: 0.034, width_m: 0.030, yaw_deg: -25, press_from_tip_m: 0.010}
+  yaw65w:  {length_m: 0.034, width_m: 0.030, yaw_deg: -65, press_from_tip_m: 0.010}
+  # 2026-11-23 사용자: 피펫이 작아 들어 올릴 때 손 안에서 흔들리고 틀어진다 -> 손잡이·헤드를 축 둘레로 1.25 배 (그립 37 -> 46 mm, 높이 그대로). 패들은 upstream
+  # 2026-11-23 사용자: 버튼을 누르는 흰색 덧댄 파트 (패들) 도 키운다 -> 14 x 20 -> 24 x 30 mm (assumed), 누르는 점은 끝에서 10 mm
+  big:     {xy_scale: 1.25, length_m: 0.024, width_m: 0.030, press_from_tip_m: 0.010}
+  # 2026-11-23 사용자: 실물 사진으로 더 정확하게 모델링, 크기 비율도 맞춘다. 흰 캡은 가로 2 cm, 세로 3 cm.
+  # 모양 전체를 scripts/build_pipette_real.py 가 만든다 (치수는 그 파일 머리말, 옆면 사진에서 잰 추정값 assumed). xy_scale 없음 (실물 크기)
+  #   root_x_m / root_z_m : 캡 뿌리 (ejector_joint 원점). 캡 윗면이 뿌리에서 z 242 mm, 20° 처짐, 끝이 x -44 mm
+  #   catch_m             : scene.yaml hook_in_palm (grasp0 로 굽힌 검지 끝마디 바로 위) 에 오는 피펫의 점. 검지 가운데 마디가 헤드 아랫면 (x 55, z 253 mm) 밑,
+  #                         트리거 턱 앞을 y 방향으로 가로지르게 잡았다 (실물 거치대는 걸이 밑을 받쳐 검지를 걸이에 못 건다 -> 헤드에 건다)
+  #   button_xz_m         : 트리거 버튼 관절 원점
+  #   holder_back         : 뒷면 지지 거치대 치수 중 이 피펫에서 다른 것 (아래 holder_back 을 덮어쓴다). 등판은 걸이 바로 밑 (z 198, 걸이 아랫면 204) 까지
+  real:
+    shape: real
+    length_m: 0.0316       # 2026-11-24 사용자가 준 실제 파일 = assets/parts/button_cap_1_long.stl 과 같은 파일 (20 x 9 x 31.57 mm)
+    width_m: 0.020
+    thickness_m: 0.009
+    press_from_tip_m: 0.010
+    root_x_m: -0.0130
+    root_z_m: 0.2335
+    # 주의: 피펫을 -90° 돌리기 전 좌표 (upstream hook_under_m 과 같은 틀). 돌린 뒤 피펫 좌표로는 (41, 24.5, 276) mm.
+    # z 262 (검지가 헤드 아랫면 5 mm 밑) 는 닫을 때 검지 14 N·엄지 9 N 으로 끼어 85 % 가 힘 초과, 270 은 39 %, 276 (19 mm 밑) 은 2 % (diag_approach_contact.py)
+    # 2026-11-23 헤드 폭을 실측 45 mm 로 줄인 뒤 (56 -> 45): 같은 자리에서는 검지 끝이 헤드 옆을 못 걸어 들린 비율이 20 % 로 떨어졌다.
+    # 피펫을 +y 로 5 mm 옮기고 (돌린 뒤 좌표 y 24.5 -> 19.5) z 270 으로: 닫은 뒤 생존 232 / 256, 그중 76 % 가 들림 (전체 약 55 %), 손-거치대 접촉 79 % -> 13–17 %
+    # 2026-11-23 사용자: 더 아래로 내려가서 잡아야 한다. 힘 한계를 끄고 z 를 내리면 들린 비율 0.270: 49 %, 0.260: 71 %, 0.250: 93 %, 0.240: 99 %.
+    # 거치대에 걸린 측면 사진 (docs/img/pipette_real/in_holder_side_with_hand.jpg) 에서 편 검지 윗면은 헤드 아랫면에서 약 7 mm 밑, 중심이 트리거 버튼 높이 -> z 약 0.246
+    # 2026-11-23: 손은 기울이지 않는다 (hand_tilt_deg 0, 사용자: 팔 자세는 기준 모션 그대로. 손을 25° 기울인 경로는 팔 4·5 번 관절이 계획에서 40° 까지 밀렸다 = 팔 자기 충돌).
+    # 피펫만 pivot_m (= 검지가 받치는 점) 둘레로 기울인다. 굽힌 검지 가운데 마디 중심이 기운 피펫의 (55, 240) mm 근처 = 트리거 턱 앞, 헤드 아랫면 7 mm 밑 (측면 사진) 에 오게 잡은 값
+    catch_m: [0.0070, -0.006, 0.2545]     # 돌리기 전 좌표. 2026-11-24 사용자: 내려오다 흰 캡을 치지 않게 피펫을 손끝 쪽으로 (팔 궤적은 그대로) -> 손끝 쪽 26 mm, 옆으로 12.5 mm. 그 전 값 [0.0195, -0.032, 0.2545] 은 접근 중 접촉 env 31 % (엄지 안쪽 패드가 캡 끝을 침), 지금 0 %
+    pivot_m: [0.032, 0.2545]
+    hand_tilt_deg: 0.0
+    button_xz_m: [0.0420, 0.2207]
+    flare_bottom_z_m: 0.079
+    pivot_z_m: 0.200
+    tilt_deg: 25.0           # 거치대에 걸린 각도 (2026-11-23 사용자: 측면에서 헤드가 수평이 되게 더 기울인다. 측면 사진에서 축이 수직에서 약 25°)
+    # 실물 거치대 (S 자 띠) 를 본뜬 것: 맨 위 안장이 걸이 밑을 받치고 (양옆 갈래가 걸이를 잡음), 그립 앞면 (+x) 이 띠에 기댄다. 아래는 비어 있다.
+    holder_saddle: {plate_y_m: 0.013, plate_m: 0.004, gap_m: 0.0004, z0_m: 0.120, z1_m: 0.196, saddle_x_m: [0.028, 0.036], saddle_top_z_m: 0.2002,
+                    prong_y_m: [0.0085, 0.012], prong_top_z_m: 0.205}
+    # 등판은 좁게 (±15 mm), 옆 볼은 그립 윗부분 (z 150 - 198) 에만 얇게 (3 mm): 넓은 등판 (±26.5) 은 ready 손의 약지·소지가 1.5 mm 로 스쳐 소지 끝에 36 N 이 걸렸다
+    holder_back: {grip_half_m: 0.0200, top_z_m: 0.198, grip_z0_m: 0.112, cheek_y_m: 0.0210, slot_m: 0.0126, spine_y_m: 0.0150,
+                  plate_y_m: 0.0150, cheek_t_m: 0.003, cheek_z0_m: 0.150, cheek_z1_m: 0.198, cheek_x0_m: 0.006}
+  # 2026-11-30 사용자: 실물 피펫 스캔 (assets/parts/pipet_1130.stl) 으로 모델을 바꾼다. scripts/build_pipette_scan.py 가 스캔을 피펫 좌표로 맞추고
+  # (z = 축, 원점 = 노즐 끝, +x = 헤드가 뻗는 쪽), 이젝터 버튼을 잘라 따로 움직이게 하고, 몸통 충돌 형상을 볼록 조각 14 개로 만든다.
+  # real (사진으로 그린 것) 과 다른 점: 전체 251 mm (real 295), 그립 z 104 - 172 (real 109 - 198), 헤드 끝 x 54 (real 71), 헤드 맨 위 z 251 (real 294.5),
+  #   걸이 아랫면 z 183 (real 201 - 204), 버튼 = 스캔의 판 그대로 19 x 20 x 8 mm, 처짐 23.5° (real 은 보강 캡 상자 31.6 x 20 x 9 mm, 20°)
+  # 스캔의 버튼은 흰 보강 캡을 끼운 상태다 (2026-11-30 사용자) -> 버튼을 더 늘리지 않는다. 캡 파일은 길이 31.6 mm 이지만 헤드 밖으로 나온 것은 19 mm
+  # 버튼 치수 (length - root_z) 는 build_pipette_scan.py 가 잰 값 (출력의 마지막 줄). 놓는 자리 (catch_m, pivot_m) · 거치대는 아래에서 다시 잡은 값
+  scan:
+    length_m: 0.0192
+    width_m: 0.0204
+    thickness_m: 0.0077
+    droop_deg: 23.5
+    press_from_tip_m: 0.008
+    root_x_m: -0.0148
+    root_z_m: 0.2084
+    # 돌리기 전 좌표 (real 설명 참고). 2026-11-30 기준 동작 (R15, 256 env, 힘 한계 끔, diag_approach_contact.py --stop_step 130) 으로 35 곳을 훑어 고른 값:
+    # 접근 중 접촉 0 %, 80 mm 넘게 들림 100 %, 들기 끝 (step 129) 생존 244 / 256. real 의 값을 높이만 내린 [0.0070, -0.006, 0.2335] 는 생존 약 70 / 256,
+    # z 0.2375 위로는 못 든다 (검지가 헤드 밑이 아니라 트리거 턱에 걸림). 옆 (첫 값) 은 -3 mm 보다 -8 mm 쪽이 낫다 (logs/scan_sweep/)
+    catch_m: [-0.008, -0.006, 0.2305]
+    pivot_m: [0.032, 0.2305]
+    hand_tilt_deg: 0.0
+    button_xz_m: [0.0295, 0.1985]
+    flare_bottom_z_m: 0.072
+    pivot_z_m: 0.174
+    tilt_deg: 25.0
+    grip_r_m: [0.104, 0.0121, 0.172, 0.0173]      # 그립 반지름 (z0, r0, z1, r1), 스캔에서 잼. 그 위 z 172 - 194 는 고리 (반지름 18.9 mm)
+    # 안장은 걸이 아랫면 (활 모양, x 24 - 33 mm 에서 z 182.5 - 183.5) 바로 밑, 갈래는 걸이 (폭 17.2 mm) 양옆
+    holder_saddle: {plate_y_m: 0.013, plate_m: 0.004, gap_m: 0.0004, z0_m: 0.112, z1_m: 0.171, saddle_x_m: [0.024, 0.033], saddle_top_z_m: 0.1822,
+                    prong_y_m: [0.0092, 0.0125], prong_top_z_m: 0.187}
+  # 2026-11-23 기구설계팀 버튼 보강 파트 3 가지 (STL: assets/parts/button_cap_*.stl, 기존 패들 14 mm 에 씌우는 캡, 폭 20 mm, 두께 9 mm).
+  # 길이 = 기존 패들 14 mm + 캡이 패들 끝 (STL z 25 mm) 너머로 나온 길이. 충돌은 상자로 근사 (assumed), 누르는 점은 끝에서 8 mm
+  big_cap1: {xy_scale: 1.25, length_m: 0.0274, width_m: 0.020, thickness_m: 0.009, press_from_tip_m: 0.008}   # 파트1 (가로폭 줄이고 길이를 다시 늘린 버전): +13.4 mm
+  big_cap2: {xy_scale: 1.25, length_m: 0.0224, width_m: 0.020, thickness_m: 0.009, press_from_tip_m: 0.008}   # 파트1 (가로폭 30 % 줄임): +8.4 mm
+  big_cap3: {xy_scale: 1.25, length_m: 0.0249, width_m: 0.020, thickness_m: 0.009, press_from_tip_m: 0.008}   # 파트1 (1 번과 2 번 사이 길이): +10.9 mm
+
+# 촉각 (압력) 센서 관측 (2026-11-21 사용자: 접촉력 크기 대신 접촉 여부 0/1, 압력 센서 스펙을 고려한 문턱).
+# 제조사 스펙 (Allegro Hand V6 F 제품 페이지 https://www.allegrohand.com/sub/product/p.php?idx=25, 2026-11-21 확인):
+#   압력 동작 범위 260–1260 hPa (대기압 1013.25), 정확도 1 kPa (= 10 hPa), 센서 위치 = 손끝·손가락 마디·손바닥
+#   손끝 표시등: 파랑 <= 1050 hPa, 초록 1050–1130, 올리브 1130–1170, 빨강 >= 1170 hPa
+#   그 밖: 관절 20 (DC 모터, 감속비 288.35:1), stall 토크 0.92 N·m, 정격 토크 0.23 N·m, 관절 해상도 0.088°, 무게 1150 g, payload 15 kg, 24 V / 5 A
+# 실기 로그 (upstream reference/data_before_electricshock/run_20261111_171332, 2026-11-11, 50 Hz, 2869 행, 18 채널):
+#   해상도 1 hPa, 닿지 않을 때 손가락 채널 1001–1018 (중앙 1009), 손바닥 1024–1026 (중앙 1025), 흔들림 ±1 hPa,
+#   닿으면 손가락 최대 1378 (범위 밖), 손바닥 최대 1072. 닿지 않아도 한 동작에 몇 hPa 천천히 변하는 채널이 있다 (엄지 P1 1018 -> 1024)
+# 문턱 = 제조사 표시등이 파랑에서 초록으로 바뀌는 값 contact_abs_hpa (1050 hPa). 정확도 (10 hPa) 보다 충분히 위다.
+#   (첫 안 = 0 점 뒤 +5 hPa 는 정확도 10 hPa 보다 작아 버렸다)
+# sim 은 센서가 강체라 눌림이 없다 -> 접촉력 [N] 으로 바꿔 비교: 힘 = (contact_abs_hpa - 닿지 않을 때 값) x 100 Pa x 패드 넓이
+#   (패드 전체가 고르게 눌린다고 가정, assumed. 넓이 = 센서 link 메시의 접촉면 투영 넓이, upstream V6_Force_R/meshes/*_S0x.STL, Palm_0x.STL)
+#   -> 손가락: (1050 - 1009) = 41 hPa x 260 mm² = 1.07 N. 손바닥: (1050 - 1025) = 25 hPa x 1206–1368 mm² = 3.0–3.4 N
+#   확인: 손가락 범위 끝 1260 hPa = 6.5 N, 빨강 1170 hPa = 4.2 N (종료 조건의 손가락 힘 한계 8 N 과 같은 크기)
+# 실기 18 채널 <-> sim 센서 link 13 개 (손가락당 2 + 손바닥 3) 의 대응은 아직 안 맞췄다 (실기에 올릴 때 정할 것)
+tactile:
+  obs: binary                # binary: 접촉 여부 0/1 (기본) / force: 접촉력 [N] x 0.1 (예전, T3 까지)
+  # 2026-11-23 사용자: sim 센서는 강체라 닿자마자 값이 튀고 흔들린다 -> 접촉력에 지수 이동 평균 (탄성 변형에 의한 감지 지연을 흉내, 소프트 촉각 센서
+  # 모델링 연구의 방식: "exponential moving average on the contact force readings to simulate sensing delay due to elastic deformation").
+  # 물리 step (120 Hz) 마다 y += a (x - y), a = 1 - exp(-dt / tau). tau 는 assumed (실기 센서의 응답 시간을 재면 바꾼다). 0 = 끔
+  ema_tau_s: 0.05
+  contact_abs_hpa: 1050.0    # 제조사 표시등 파랑 -> 초록
+  idle_hpa: {finger: 1009.0, palm: 1025.0}   # 닿지 않을 때 값 (실기 로그 중앙값)
+  pad_area_mm2:              # assumed (메시에서 계산)
+    finger: 260.0            # 손가락 센서 10 개 공통 (259–261)
+    palm: [1322.0, 1368.0, 1206.0]   # rh_Palm_01, 02, 03
+
+# 거치대 모양 (2026-11-23 사용자: O1 영상에서 손가락이 거치대에 걸림. 모양은 실물과 달라도 되지만 기운 각도와 충돌이 중요).
+# 실험 때는 HOLDER_MODEL 환경변수.
+#   fork : upstream configs/scene.yaml holder (플레어를 받치는 두 갈래 선반 + 기둥), 피펫 수직. T1 – T13, O1 은 이것으로 학습
+#          -> 그 checkpoint 를 재생·평가할 때는 HOLDER_MODEL=fork 를 붙인다
+#   cup  : 노즐 축 아랫부분만 잡는 기운 홈, 피펫이 tilt_deg 기운 채 시작. 손이 지나가는 공간 밖 (scripts/check_holder_collision.py)
+#          (실물 사진의 S 자 띠 스탠드를 그대로 만든 안은 손을 닫을 때 손가락이 띠를 쓸고 지나가 버렸다)
+holder_model: saddle   # 2026-11-23: 실물 거치대처럼 걸이를 받치는 안장 + 기대는 띠 (피펫 real 용). 예전: back (등판 + 선반), cup, fork
+# cup 치수: 가정값 (assumed). 기운 피펫 좌표 [m] (원점 = 노즐 하단, +x 걸이 쪽, +z 헤드)
+holder_cup:
+  tilt_deg: 10.0                 # 헤드가 걸이 쪽 (+x) 으로 (2026-11-23 사용자, 실물 사진)
+  pivot_z_m: 0.150               # 기울이는 축의 높이 = 손이 쥐는 곳 (여기는 수직일 때와 같은 자리에 있다)
+  gap_m: 0.00495                 # 축 중심에서 등받이 면까지 (축 반지름 4.75 mm + 0.2 mm). 기대는 곳이라 붙인다
+  wall_m: 0.004
+  wall_h_m: 0.040                # 등받이·옆 볼 높이 (노즐 하단에서 축 방향). 손이 40 mm 아래 축 근처로는 오지 않는다
+  rest_z0_m: 0.015               # 등받이가 축에 닿는 면은 이 높이부터. 그 아래는 recess_m 물러남 (피펫이 -x 로 넘어갈 때 끼지 않게)
+  recess_m: 0.003
+  side_gap_m: 0.00575            # 축 중심에서 옆 볼까지 (여유 1 mm)
+  lip_gap_m: 0.00495             # -x 턱 안쪽 면 (여유 0.2 mm). 2026-11-23: 7.5 mm 였을 때 피펫이 4.5° 더 기울었다 (10 -> 14.5°)
+  lip_h_m: 0.0015                # 낮은 턱: 손가락이 걸이를 받쳐 피펫이 이만큼 들리면 노즐 끝이 풀려 손바닥 쪽으로 딸려 온다 (3 mm 는 닫는 내내 붙잡음)
+  floor_m: 0.004
+  floor_gap_m: 0.0005            # 노즐 하단과 바닥 사이 (시작 때 살짝 떠 있다가 내려앉음)
+  column_m: 0.020                # 기둥 한 변
+  base_m: [0.100, 0.100, 0.006]  # 바닥판
+  base_dx_m: 0.020
+
+# 뒷면 지지 거치대 (holder_model: back, 2026-11-23 사용자). 기울기·pivot·기둥·바닥판은 holder_cup 값을 같이 쓴다. 모두 assumed
+holder_back:
+  grip_half_m: 0.0185            # 그립 충돌 모양의 반폭 (collision_grip x ±18.5 mm)
+  back_gap_m: 0.0003             # 그립 뒷면과 등판 사이
+  plate_m: 0.005                 # 등판·옆 볼 두께
+  top_z_m: 0.155                 # 등판 윗끝 (노즐 하단에서 축 방향). 그 위 (걸이, 헤드) 는 열림 — grasp0 로 닫을 때 손은 160 mm 위에만 온다
+  grip_z0_m: 0.096               # 그립 아랫끝 바로 위부터 넓은 등판
+  low_z_m: -0.005                # 등판 아랫끝
+  spine_y_m: 0.014               # 아래쪽 등판·선반의 반폭
+  cheek_y_m: 0.0195              # 옆 볼 안쪽 면 (그립 반폭 18.5 + 1 mm)
+  cheek_x0_m: 0.004              # 옆 볼이 시작하는 x (그립의 뒤쪽 절반만 감싼다 -> 손바닥 쪽으로 빠짐)
+  slot_m: 0.0112                 # 선반 홈 폭 (노즐 축 지름 9.5 + 1.7 mm)
+  shelf_x0_m: -0.004             # 선반이 시작하는 x (-x 로 열림)
+  shelf_m: 0.005                 # 선반 두께
+  shelf_gap_m: 0.0003            # 플레어 아랫면과 선반 사이
+  base_dx_m: 0.025               # 바닥판 중심을 기둥에서 손바닥 쪽으로 옮기는 거리 (무게 중심 아래)

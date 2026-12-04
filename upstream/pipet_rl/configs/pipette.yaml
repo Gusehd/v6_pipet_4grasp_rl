@@ -1,0 +1,32 @@
+# 피펫 모델: reference/novus_pipette (Thermo Finnpipette Novus 100-1000 uL 근사, 사진 기반 추정 치수).
+# tools/make_pipette_urdf.py 가 그 URDF 에서 팁을 떼고 pipet_rl/assets/generated/pipette.urdf 를 만든다.
+# 치수·질량·버튼 힘은 모두 추정값 (reference/novus_pipette/README.md) - 실측하면 그쪽 build_pipette.py 를 고친다.
+assumed: true
+
+source_urdf: reference/novus_pipette/novus_pipette.urdf
+with_tip: false            # 파지 단계에는 팁이 없다 (tip_attach 에서 붙인다)
+friction: 0.5              # 손-피펫 (reference/wrfm_alignment.html 의 가정: 손 패드 0.5, 피펫 0.45-0.55)
+armature: 0.001
+
+# 피펫 좌표 (base_link): 원점 = 노즐 하단 중심, +z 헤드, +x 정면 (원형 버튼·손가락 걸이), -x 디스플레이·흰색 패들.
+hook_under_m: [0.020, 0.0, 0.201]   # 손가락 걸이 아랫면의 한 점 (검지가 받치는 곳)
+flare_bottom_z_m: 0.081             # 플레어 아랫면 (거치대 선반이 받치는 높이)
+shaft_diameter_m: 0.0095
+
+# 버튼 = 위치 구동 스프링. target 을 0 보다 작게 두어 예압을 준다 (README 3 절 권장 시작값)
+buttons:
+  button_joint:            # 검지 트리거 (흡입 / 분사), -x 로 눌림, 0.3 N 에서 시작해 1.5 N
+    stiffness: 480.0
+    damping: 2.0
+    target_m: -0.000625
+    effort_n: 5.0
+    pressed_m: 0.0020      # 스트로크 2.5 mm 의 80 %
+  ejector_joint:           # 엄지 패들 (팁 이젝터), -z 로 눌림, 1.0 N 에서 시작해 6.0 N
+    stiffness: 420.0
+    damping: 3.0
+    target_m: -0.0024
+    effort_n: 20.0
+    pressed_m: 0.0100      # 스트로크 12 mm 의 약 83 %
+
+tip:
+  insert_depth_m: 0.009    # demo_1 tip_down -> tip_deep

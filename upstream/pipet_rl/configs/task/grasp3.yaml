@@ -1,0 +1,58 @@
+# grasp3: 전류를 줄인 3지 파지 (docs/TASK_DESIGN.md 1 절). M2 에서 env 가 읽는다 - 지금은 초안.
+
+reference:                 # reference/demo_1.yaml 의 이름
+  arm_start: approach
+  arm_lift: lifting
+  hand: [ready, grasp0, grasp1, grasp2]
+  baseline_current_ma: 300
+
+episode:                   # 초
+  approach_s: 0.5
+  grasp_s: 1.5
+  lift_s: 2.0
+  hold_s: 3.0
+control_hz: 20
+
+action:
+  fingers: [middle, ring, pinky]     # 검지·엄지는 참조 자세 고정
+  joint_residual_rad: 0.3
+  torque_limit_scale: [0.1, 1.0]     # baseline 상한 대비, 손가락별
+
+current_model:             # sim 토크 → 전류 환산. 가정값
+  assumed: true
+  nm_per_amp: 1.0          # 관절 공통 (실측 전까지 비율로만 해석)
+
+success:
+  pos_m: 0.010
+  tilt_deg: 10.0
+  free_finger_force_n: 0.5
+
+terminate:
+  drop_m: 0.05
+  overforce_n: 8.0
+  overforce_s: 0.5
+
+reward:
+  energy_lambda: [0.0, 0.05, 0.1, 0.2, 0.5]   # 실험 변수 - 값마다 한 번씩 학습
+  w_hold: 1.0
+  w_contact: 0.3
+  w_free: 0.2
+  w_force: 0.1
+  w_smooth: 0.01
+  success_bonus: 10.0
+  drop_penalty: 10.0
+
+disturbance:               # 유지 구간
+  arm_shake_m: 0.01
+  arm_shake_hz: 2.0
+  push_force_n: [0.0, 2.0]
+  push_s: 0.2
+
+randomize:
+  pos_m: 0.015
+  rot_deg: 10.0
+  mass_scale: [0.7, 1.3]
+  friction: [0.4, 1.2]
+  handle_diameter_m: 0.002
+  pd_gain_scale: [0.8, 1.2]
+  action_delay_steps: [0, 1]

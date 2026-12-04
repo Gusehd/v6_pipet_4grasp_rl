@@ -1,0 +1,63 @@
+"""보상 설계의 틀: 항마다의 가중치·매개변수 (기본은 모두 0 = 그 항을 쓰지 않음).
+
+설계 하나 = 이 class 를 **직접** 물려받아 쓰는 항을 모두 적은 class 하나 (press5.py, hold3.py). 설계끼리는 물려받지 않는다 —
+한 설계의 값을 보려고 다른 설계를 거슬러 올라갈 일이 없게. 항의 계산은 terms.py, 어느 환경이 어느 설계를 쓰는지는 env_cfg 의 `rewards = …` 한 줄.
+"""
+from isaaclab.utils.configclass import configclass
+
+
+@configclass
+class RewardsCfg:
+    name: str = ""                  # 설계 이름 (R11, O2 …). 학습 로그·env.yaml·실기 묶음에 남는다
+
+    # ---------- 끝날 때 ----------
+    succ_reward: float = 0.0        # 성공한 step 에 +
+    w_fast: float = 0.0             # 성공했을 때 + w x (기준 에피소드 길이에서 아낀 정책 step 수)
+    fail_penalty: float = 0.0       # 실패로 끝난 step 에 −
+    fail_penalty_click: float | None = None   # 딸깍 구간에서 실패했을 때의 벌점. None = fail_penalty 와 같음
+    fail_heat_remaining: bool = False   # 실패로 끝나면 남은 step 만큼 지금 step 의 발열 (+ 분산) 벌점이 계속된 것으로 한 번에 뺀다
+
+    # ---------- 전력 ----------
+    heat_lambda: float = 0.0        # 매 step − λ x mean_j (τ_j / τ_ref)²   (τ_ref = env_cfg tau_ref_nm)
+    heat_fingers: str = "all"       # 위 평균에 넣는 관절: "all" = 손 20 관절 / "three" = 중지·약지·소지 12 관절
+    spread_mu: float = 0.0          # 매 step − μ x Var_f( Σ_j∈f (τ_j / τ_ref)² ): 손가락 간 토크 분산
+    spread_fingers: str = "all"     # 위 분산을 낼 손가락: "all" = 5 손가락 / "three" = 중지·약지·소지 (H1b, 2026-11-27 사용자: 약지를 안 쓰고 중지가 다 문다)
+    torque3_lambda: float = 0.0     # 매 step − λ x mean_j∈3지 (τ_j / τ_ref)²: 중지·약지·소지 12 관절 토크 제곱 벌점 (H3T, 2026-12-03 사용자: 이름은 발열이 아니라 토크, 제곱 유지). env.heat3_acc 를 쓴다
+
+    # ---------- 쥐기 (매 step) ----------
+    w_contact3: float = 0.0         # + w x (중지·약지·소지 중 피펫에 닿은 수 / 3)
+    w_support3: float = 0.0         # + w x min_f∈{중지,약지,소지} min(접촉력_f / support3_ref_n, 1), pose 구간만 (2026-11-29 H1j: 가장 약한 손가락도 받치게)
+    support3_mode: str = "min"      # "min" = 가장 약한 손가락만 (H1j: 약지가 안 닿으면 늘 0 이라 신호가 없었다) / "mean" = 세 손가락 각각 (H1k)
+    support3_ref_n: float = 1.0     # 위 항에서 '충분히 받친다' 고 보는 손가락 접촉력 [N] (assumed)
+    w_ring: float = 0.0             # + w x min(약지 피펫 접촉력 / ring_ref_n, 1), pose 구간만 (H1l, 2026-11-29: 약지만 따로 — 평균 받침 H1k 는 중지·소지로 채워 약지를 안 씀)
+    ring_ref_n: float = 0.5         # [N] (assumed)
+    w_tilt: float = 0.0             # − w x 피펫 기울기 [rad]
+    w_inhand_vel: float = 0.0       # 들기 뒤 − w x min(손바닥 기준 피펫 각속도 [rad/s] + 10 x 속도 [m/s], 5): 손 안에서 돌거나 흔들리지 않게
+    w_pre_dist: float = 0.0         # + w x exp(− 엄지 끝 ↔ 누르는 점 거리 / pre_dist_scale_m)
+    pre_dist_scale_m: float = 0.01  # 위 거리 보상의 길이 눈금
+    pre_dist_last_s: float = 0.0    # > 0 이면 위 보상을 딸깍 전 이 시간 [s] 과 딸깍 구간에만 준다 (0 = 모든 step)
+
+    # ---------- 손 안 6DoF 를 정답값에 (H 계열, 2026-11-26) ----------
+    w_pose_pos: float = 0.0         # pose 구간 매 step + w x exp(− 손바닥 기준 피펫 위치 오차 / pose_pos_scale_m)  (정답 = env_cfg pose_target_p)
+    w_pose_rot: float = 0.0         # pose 구간 매 step + w x exp(− 자세 오차 [deg] / pose_rot_scale_deg)        (정답 = env_cfg pose_target_q)
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 0.0        # > 0 이면 위 두 항을 (exp(−x/눈금) + exp(−x/(pose_coarse x 눈금))) / 2 로: 멀리서도 기울기가 있게 (exp(−3) = 0.05 라 30 mm 에서는 신호가 거의 없다)
+
+    # ---------- 누르기 ----------
+    w_pre_press: float = 0.0        # 딸깍 구간 전 매 step − w x min(버튼 눌림 / pressed_m, 1): 미리 누르지 않게
+    w_click_depth: float = 0.0      # 딸깍 구간 매 step + w x min(버튼 눌림 / pressed_m, 1)
+    w_click_ok: float = 0.0         # 딸깍 구간 매 step + w x [성공 조건이 지금 모두 맞음]
+    w_click_slip: float = 0.0       # 딸깍 구간 매 step − w x min((밀림 mm / 기준 + 회전 deg / 기준) / 2, 4)
+    w_index_cap: float = 0.0        # 딸깍 구간 매 step − w x [검지가 버튼 (이젝터) 에 닿음] (H2t, 2026-12-01: 엄지로 누르기)
+    w_ti_ready: float = 0.0
+    w_hand_ready: float = 0.0       # H1q2: 끝 hand_ready_last_s 초 동안 + w x 램프 x exp(−손 20 관절의 π3 시작 손 자세 대비 평균 |오차| / 0.15 rad)
+    hand_ready_last_s: float = 2.0
+    w_rot_progress: float = 0.0     # H1q2r: step 마다 + w x (직전 자세 오차 − 지금 자세 오차) / 30° (퍼텐셜 shaping)         # H1q: 매 step + w x 진행 비율 x exp(−엄지·검지 8 관절의 누르기 준비 자세 대비 평균 |오차| / 0.15 rad)
+    w_index_ref: float = 0.0        # 딸깍 구간 매 step − w x 검지 4 관절의 규칙 기반 참조 대비 평균 |오차| rad (검지는 받침 자세로)
+    w_click_hold6: float = 0.0      # 딸깍 구간 매 step + w x exp(−밀림) (H2f, 2026-11-29): 벌점이 아니라 점수라 일찍 끝내면 손해 (H2d·H2e 의 힘 초과 꼼수 방지)
+
+    # ---------- 부드러움 ----------
+    w_action_rate: float = 0.0      # 매 step − w x mean (a_t − a_{t−1})²
+    w_action_acc: float = 0.0       # 매 step − w x mean (a_t − 2 a_{t−1} + a_{t−2})²: 왔다 갔다 하는 떨림만
+    w_hold_speed: float = 0.0       # 유지 구간 (들기 끝 ~ 딸깍 시작) 매 step − w x mean |손 관절 속도| [rad/s]

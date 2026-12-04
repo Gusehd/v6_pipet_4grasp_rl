@@ -1,0 +1,31 @@
+# V6_Force_R 손 관절 설정. tools/make_robot_urdf.py 와 pipet_rl/demo.py 가 읽는다.
+# 원본 URDF (SolidWorks export) 는 관절 한계·effort·velocity 가 자리표시 값이라 여기서 채운다.
+# 값의 출처: ces_2027 의 V6_Vision_R URDF 한계와 assets/hand_calibration/v6_calibration_fr5.json (2026-11-17 복사).
+# V6_Force_R 와 V6_Vision_R 는 관절 원점 방향 (rpy) 이 같고 축 부호만 달라, 생성기가 축을 +z 로 통일해
+# Vision 과 같은 부호 규약 (굽힘 = +) 으로 만든다. 엄지 link 치수는 두 모델이 달라 엄지 값은 근사다.
+# scale: pulse / rad (pulse = deg * 4096 / 360). zero pose 만 실기 확인됨 (V6_Vision 기준).
+effort: 15.0
+velocity: 7.0
+stiffness: 80.0
+damping: 1.5
+joints:
+  F01_J01: {finger: thumb, lower: -0.03491, upper: 1.65806, scale: 730.8378}
+  F01_J02: {finger: thumb, lower: -1.65806, upper: 1.65806, scale: 708.2395}
+  F01_J03: {finger: thumb, lower: -0.17453, upper: 1.30900, scale: 706.6463}
+  F01_J04: {finger: thumb, lower: -0.17453, upper: 1.39626, scale: 769.0349}
+  F02_J01: {finger: index, lower: -0.38397, upper: 1.30900, scale: 653.1706}
+  F02_J02: {finger: index, lower: -0.06981, upper: 1.57080, scale: 851.1586}
+  F02_J03: {finger: index, lower: -0.17453, upper: 1.39626, scale: 763.3053}
+  F02_J04: {finger: index, lower: -0.17453, upper: 1.39626, scale: 760.7588}
+  F03_J01: {finger: middle, lower: -1.13446, upper: 1.13446, scale: 673.9388}
+  F03_J02: {finger: middle, lower: -0.06981, upper: 1.57080, scale: 855.6150}
+  F03_J03: {finger: middle, lower: -0.17453, upper: 1.39626, scale: 769.0349}
+  F03_J04: {finger: middle, lower: -0.17453, upper: 1.39626, scale: 754.3927}
+  F04_J01: {finger: ring, lower: -1.30900, upper: 0.38397, scale: 759.6746}
+  F04_J02: {finger: ring, lower: -0.06981, upper: 1.57080, scale: 851.1586}
+  F04_J03: {finger: ring, lower: -0.17453, upper: 1.39626, scale: 769.6715}
+  F04_J04: {finger: ring, lower: -0.17453, upper: 1.39626, scale: 755.6659}
+  F05_J01: {finger: pinky, lower: -1.30900, upper: 0.43633, scale: 608.9711}
+  F05_J02: {finger: pinky, lower: -0.06981, upper: 1.57080, scale: 853.0685}
+  F05_J03: {finger: pinky, lower: -0.17453, upper: 1.39626, scale: 758.2124}
+  F05_J04: {finger: pinky, lower: -0.17453, upper: 1.39626, scale: 777.3109}

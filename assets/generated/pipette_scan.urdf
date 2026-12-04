@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!-- 생성물: scripts/build_pipette_scan.py (실물 스캔 assets/parts/pipet_1130.stl). 직접 고치지 말 것 -->
+<robot name="finnpipette_novus_1000_scan">
+  <material name="body"><color rgba="0.55 0.58 0.62 1" /></material>
+  <material name="white"><color rgba="0.96 0.96 0.96 1" /></material>
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0.00838 -0.00008 0.17901" rpy="0 0 0" />
+      <mass value="0.15" />
+      <inertia ixx="3.7569e-04" ixy="8.7104e-08" ixz="-6.3404e-05" iyy="4.0493e-04" iyz="4.6966e-07" izz="5.5082e-05" />
+    </inertial>
+    <visual><geometry><mesh filename="pipette_scan_meshes/body.stl" /></geometry><material name="body" /></visual>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_tip.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_shaft.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_cone.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_grip0.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_grip1.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_collar.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_neck.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_head.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_bump.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_hook0.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_hook1.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_hook2.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_hook3.stl" /></geometry></collision>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_hook4.stl" /></geometry></collision>
+  </link>
+  <link name="button_link">
+    <inertial>
+      <origin xyz="-0.001357 0 0" rpy="0 0 0" />
+      <mass value="0.002" />
+      <inertia ixx="1.4903e-08" ixy="0" ixz="0" iyy="1.8961e-08" iyz="0" izz="1.8961e-08" />
+    </inertial>
+    <visual><origin xyz="-0.00125 0 0" rpy="0 1.57080 0" /><geometry><cylinder radius="0.00300" length="0.00600" /></geometry><material name="body" /></visual>
+    <collision><origin xyz="-0.00125 0 0" rpy="0 1.57080 0" /><geometry><cylinder radius="0.00300" length="0.00600" /></geometry></collision>
+  </link>
+  <joint name="button_joint" type="prismatic">
+    <parent link="base_link" />
+    <child link="button_link" />
+    <origin xyz="0.02950 0 0.19850" rpy="0 0 0" />
+    <axis xyz="-1 0 0" />
+    <limit lower="0.0" upper="0.0025" effort="5.0" velocity="0.05" />
+    <dynamics damping="0.5" friction="0.05" />
+  </joint>
+  <link name="ejector_link">
+    <inertial>
+      <origin xyz="-0.008789 0 0.000575" rpy="0 0 0" />
+      <mass value="0.004" />
+      <inertia ixx="2.3170e-07" ixy="0" ixz="-2.2269e-09" iyy="5.4422e-07" iyz="0" izz="5.5688e-07" />
+    </inertial>
+    <visual><geometry><mesh filename="pipette_scan_meshes/ejector.stl" /></geometry><material name="white" /></visual>
+    <collision><geometry><mesh filename="pipette_scan_meshes/col_ejector.stl" /></geometry></collision>
+  </link>
+  <joint name="ejector_joint" type="prismatic">
+    <parent link="base_link" />
+    <child link="ejector_link" />
+    <origin xyz="-0.01480 0 0.20844" rpy="0 0 0" />
+    <axis xyz="0 0 -1" />
+    <limit lower="0.0" upper="0.0120" effort="20.0" velocity="0.05" />
+    <dynamics damping="1.0" friction="0.1" />
+  </joint>
+</robot>

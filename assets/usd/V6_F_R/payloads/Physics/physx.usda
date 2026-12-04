@@ -1,0 +1,171 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.1.2"
+    }
+    defaultPrim = "allegro_hand_v6_f_right"
+    doc = """Generated from Composed Stage of root layer /tmp/tmpzlbm_qmq/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/usdex_V6_F_R/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/temp_V6_F_R/V6_F_R.usd
+
+
+Generated from Composed Stage of root layer /home/lennon/Downloads/V6_F/urdf/V6_F_R/payloads/base.usd
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    subLayers = [
+        @./physics.usda@
+    ]
+    upAxis = "Z"
+)
+
+over "allegro_hand_v6_f_right"
+{
+    over "Physics"
+    {
+        over "joint00" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint01" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint02" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint03" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint10" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint11" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint12" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint13" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint20" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint21" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint22" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint23" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint30" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint31" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint32" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint33" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint40" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint41" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint42" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+
+        over "joint43" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            float physxJoint:maxJointVelocity = 390
+        }
+    }
+}
+

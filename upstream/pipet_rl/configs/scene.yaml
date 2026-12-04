@@ -1,0 +1,22 @@
+# 피펫과 거치대 배치. pipet_rl/envs/layout.py 가 demo_1 의 approach 자세와 합쳐 world 좌표를 만든다.
+# 실물 배치를 모른다 - demo_1 손 자세 스냅샷 (tools/inspect_hand.py) 을 보고 정한 가정값.
+assumed: true
+
+# approach 자세에서 손가락 걸이 아랫면 (configs/pipette.yaml hook_under_m) 이 놓이는 위치 - rh_Palm 좌표 [m].
+# palm x = 엄지 쪽 (approach 에서 world 위), -y = 손바닥 앞, z = 손가락 끝 쪽.
+# 굽힌 검지 (grasp0) 끝마디 바로 위. 피펫 축은 수직, 정면 (+x: 버튼·걸이) 은 손바닥 반대쪽을 향한다.
+hook_in_palm: [0.058, -0.070, 0.124]
+pipette_front_palm: [0.0, -1.0, 0.0]    # 피펫 +x (트리거·걸이) 가 향하는 palm 방향 = 손바닥 반대쪽 (실기 영상)
+# 위에서 정한 축 위치는 그대로 두고 피펫을 자기 축 (z) 둘레로 더 돌리는 각도 [deg]. 위에서 볼 때 반시계가 +.
+# -90 (2026-11-17 사용자 확인): 정면 (트리거·걸이) 이 손가락 끝 쪽을 향한 채 시작한다.
+pipette_yaw_offset_deg: -90.0
+
+# 거치대: 피펫 아래쪽 플레어 (노즐 위 넓어지는 곳) 를 받치는 두 갈래 선반. 갈래는 손가락 끝 쪽 기둥에서 손목 쪽으로 뻗는다.
+# demo_1 의 복귀 (back -> down -> front -> finish: 3 cm 위에서 옆으로 들어와 내려놓음) 에 맞춘 모양.
+holder:
+  slot_m: 0.014            # 갈래 사이 틈 (축 지름 10 mm)
+  prong_width_m: 0.010
+  prong_thickness_m: 0.008
+  prong_back_m: 0.020      # 축에서 손목 쪽으로
+  prong_front_m: 0.060     # 축에서 기둥까지
+  post_m: 0.020            # 기둥 한 변

@@ -1,0 +1,278 @@
+"""보상 설계 — 3 지 계열 (엄지·검지는 규칙 기반 동작 그대로, 정책은 중지·약지·소지만. 학습 O<n>).
+
+목표: 세 손가락이 피펫을 잘 붙들어 엄지·검지의 동작을 받쳐 주고, 전력을 적게 쓴다. 쓰는 환경 (env_cfg): O2 = Grasp3PressO2EnvCfg
+"""
+from isaaclab.utils.configclass import configclass
+
+from .cfg import RewardsCfg
+
+
+@configclass
+class O2Rewards(RewardsCfg):
+    """O2 (2026-11-25 사용자). 엄지는 규칙대로만 누르므로 '버튼이 10 mm 1 초 눌림 = 3지가 피펫을 제자리에 잡아 줌' 으로 본다 -> 끝·누르기 항은 R11 과 같은 값.
+    3지용으로 넣은 것:
+      - 발열 λ 0.1, 손 20 관절: 3지가 잘 받치면 엄지·검지 부하도 준다. 기준 동작 (행동 0) 의 에피소드 합 약 −7.5
+        (20 관절 평균 0.129 가운데 3지 몫은 0.022 = 17 %; 토크 합 엄지·검지 25.4, 3지 9.6 N·m·s). 3지만 세려면 heat_fingers "three"
+      - 손 안 흔들림 0.03: 정책 step 사이 손바닥 기준 피펫 자세 변화로 잰다. sim 기준 동작에서 grasp3 -> grasp4 사이 피펫이 축 둘레로 도는 것을 3지가 막게.
+        기준 동작 평균 0.22 rad/s -> 에피소드 합 약 −7
+      - 엄지 거리 0.1 은 딸깍 전 2 초와 딸깍 구간에만: 그 전에는 규칙 기반 엄지가 다른 자리에 있어야 하므로 피펫을 엄지 쪽으로 끌어당기면 안 된다
+      - 기울기 벌점 없음 (누를 때 피펫이 약 45° 눕는 것이 정상), 빠른 성공 덤 없음 (빨리 감기가 없다)"""
+    name: str = "O2"
+    succ_reward: float = 100.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    fail_heat_remaining: bool = True
+    heat_lambda: float = 0.1
+    heat_fingers: str = "all"
+    w_contact3: float = 0.02
+    w_inhand_vel: float = 0.03
+    w_pre_dist: float = 0.1
+    pre_dist_scale_m: float = 0.03
+    pre_dist_last_s: float = 2.0
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.3
+    w_click_slip: float = 0.1
+    w_click_ok: float = 1.0
+
+
+@configclass
+class H1Rewards(RewardsCfg):
+    """H1 (2026-11-26 사용자: 1 차 목표 = 엄지·검지가 무슨 일을 해도 손 안 피펫 6DoF 를 정해진 정답값에 붙잡아 두는 3지 정책).
+    지표 1 순위 = 6DoF 오차 -> 보상도 그 오차만 (버튼은 보지 않는다: 정답 자세면 규칙 기반 엄지가 누른다. 버튼 성공률은 지표로만).
+    O2 의 누름 깊이 보상은 피펫이 밀려도 깊이만큼 줘서 학습 곡선이 출렁였다 -> 뺐다. 발열은 1 차에서 0 (규칙 기반과 토크를 공정하게 비교, 2 차에서 켬).
+    매 step 최대 1.0 (위치 0.5 + 자세 0.5). 실패 (놓침·기울기·힘 초과) 는 −10 + 그 뒤 보상을 못 받음. 성공 즉시 종료는 끈다 (끝나면 유지 보상이 끊김)."""
+    name: str = "H1"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0        # 거친 눈금 40 mm / 20°: 정답에서 30 mm 떨어져 있어도 보상이 기울기를 준다 (H1-reach 의 들기 끝 39 mm / 30°)
+
+
+@configclass
+class H1jRewards(RewardsCfg):
+    """H1j (2026-11-29 사용자: π3 가 약지를 안 쓴다 -> 토크 분산 대신 '세 손가락이 다 받치게' 하는 보상, π2 = H2c 고정).
+    H1 (6DoF 만) + 받침 항: 매 step w x min(중지·약지·소지 접촉력 / 1 N, 1) — 가장 약한 손가락이 1 N 이상 받치면 만점.
+    분산 벌점과 달리 중지 힘을 줄이라고 하지 않고, 안 닿은 손가락만 끌어들인다. w 0.2 = 6DoF 만점 (1.0) 의 20 %."""
+    name: str = "H1j"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_support3: float = 0.2
+    support3_ref_n: float = 1.0
+
+
+@configclass
+class H1kRewards(RewardsCfg):
+    """H1k (2026-11-29 14:30): H1j 의 받침 항을 '가장 약한 손가락' (min) 에서 '세 손가락 각각' (mean) 으로.
+    H1j 는 약지가 거의 안 닿아 (옛 H1: 0.5 N 넘게 닿은 시간 4 %) min 이 82 회 중 80 회 0 — 학습 신호가 없었다.
+    mean 이면 약지가 닿는 순간 바로 +w/3. 중지·소지는 이미 대부분 닿아 있어 거의 상수로 더해진다. w 0.3 (약지 몫 0.1 = 6DoF 만점의 10 %)."""
+    name: str = "H1k"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_support3: float = 0.3
+    support3_mode: str = "mean"
+    support3_ref_n: float = 1.0
+
+
+@configclass
+class H1lRewards(RewardsCfg):
+    """H1l (2026-11-29 밤): 약지만 따로 보는 항. H1k (세 손가락 평균 받침) 는 이미 닿는 중지·소지로 점수를 채워 약지가 0.03 N 으로 오히려 줄었다.
+    약지 접촉력이 0.5 N 까지 차오를수록 + w (pose 구간 매 step). w 0.15 = 6DoF 만점 (1.0) 의 15 %. 처음부터 학습 (이어받기는 늘 무너짐)."""
+    name: str = "H1l"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_ring: float = 0.15
+    ring_ref_n: float = 0.5
+
+
+@configclass
+class H2Rewards(RewardsCfg):
+    """H2 (2026-11-27 사용자, docs/3rd_sprint_plan.md): 엄지·검지 누르기 정책 π2. 파지는 고정 π3 의 몫이라 6DoF 정답값 항은 없다.
+    한 에피소드 = 4 초 (80 step), 성공하면 바로 끝.
+      접근: 엄지 끝 <-> 누르는 점 거리 커널 (검지로 누르는 꼼수 방지), 매 step 최대 0.5
+      깊이: 이젝터 눌린 깊이 / 10 mm, 매 step 최대 1
+      6DoF 유지 (작게, 사용자: 성공의 약 10 %): π2 시작 순간의 손 안 피펫 자세 대비 밀림 (mm / 5 + deg / 5) / 2 벌점 x 0.125
+        -> 밀림 5 mm / 5° 로 4 초 내내면 합 −10. 엄지가 누르는 동안 검지가 받치기를 기대 (보상이 검지를 직접 말하지는 않는다)
+      성공 +100 (10 mm 1 초), 실패 −10 (떨어뜨림·기울어짐·힘 초과). 떨림 벌점은 처음에는 없음."""
+    name: str = "H2"
+    succ_reward: float = 100.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    pre_dist_last_s: float = 0.0
+    w_click_depth: float = 1.0
+    w_click_slip: float = 0.125
+
+
+@configclass
+class H1bRewards(RewardsCfg):
+    """H1b = π3-1 (2026-11-27 사용자): H1 (6DoF 오차만) + 3지 손가락 간 토크 분산 벌점. H1-hold 의 π3 는 약지를 안 쓰고 중지가 다 문다
+    (누르기 준비 자세에서 중지 9.6 N, 소지 1.8 N, 약지 0 %) -> 세 손가락이 고르게 나눠 물게.
+    분산 = Var_{중지·약지·소지} ( Σ_j∈f (τ_j / τ_ref)² ), 정책 구간 매 step − μ x 분산. μ 는 학습 명령에서 준다 (scripts/measure_spread3.py:
+    π3 의 분산 벌점 합이 6DoF 보상 최대의 10 % 가 되는 값). 일찍 실패해서 벌점을 피하지 않게 실패 때 남은 step 만큼 한 번에 뺀다."""
+    name: str = "H1b"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    spread_mu: float = 0.1
+    spread_fingers: str = "three"
+    fail_heat_remaining: bool = True
+
+
+@configclass
+class H1dRewards(RewardsCfg):
+    """H1d = 새 π3 (2026-11-28 사용자: 이어받은 π3-1 이 100 회 만에 무너져 O2 base 에서 새로. 서로를 조금 신경 쓰게 -> π3 에 버튼 보상 약 33 %).
+    H1b (6DoF + 3지 토크 분산 μ) + 누름 깊이 (딸깍 구간 매 step 깊이 / 10 mm x w_click_depth).
+    크기: H1 teacher 끝의 6DoF 보상 에피소드 합 약 53, 규칙 누르기의 깊이 합은 w 1 에서 약 20 -> w 1.3 이면 26 = 전체 양의 보상의 약 33 %.
+    엄지·검지가 '멈춤' 인 에피소드는 눌리지 않으므로 깊이 보상이 저절로 0. 6DoF 가 1 순위라 학습 중 6DoF 를 같이 본다."""
+    name: str = "H1d"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    spread_mu: float = 0.0713       # scripts/measure_spread3.py (2026-11-28 00:07): 분산 벌점 합 = 6DoF 보상 최대의 10 %
+    spread_fingers: str = "three"
+    fail_heat_remaining: bool = True
+    w_click_depth: float = 1.3
+
+
+@configclass
+class H2cRewards(RewardsCfg):
+    """H2c = 새 π2 (2026-11-28 사용자: 서로를 조금 신경 쓰게 -> π2 에 6DoF 몫 약 33 %). H2 와 같은 항, 6DoF 유지 (밀림 벌점) 만 키움.
+    성공 뒤에도 끝내지 않는다 (env success_ends False, 2026-11-28 00:10 결정: 실기 DualRunner 는 π2 를 4 초 끝까지 돌린다 -> 누른 뒤도 배워야 함).
+    크기 (H2 teacher 끝 값으로 어림): 4 초 내내 돌면 양의 보상 = 성공 100 + 깊이 약 55 + 접근 약 20 = 약 175.
+    밀림 벌점 합을 그 절반 (약 87 = 전체 크기의 33 %) 으로: 평균 밀림 (mm / 5 + deg / 5) / 2 약 1.2 x 80 step x w -> w 0.75 (H2 는 0.125).
+    벌점이라 '안 누르면 밀림도 0' 이 되지만, 누르면 +155 − 87 > 0 이라 누르는 쪽이 이득으로 남는다 (학습 중 is_success 로 확인)."""
+    name: str = "H2c"
+    succ_reward: float = 100.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    pre_dist_last_s: float = 0.0
+    w_click_depth: float = 1.0
+    w_click_slip: float = 0.75
+
+
+@configclass
+class H2fRewards(RewardsCfg):
+    """H2f (2026-11-29 밤): H2c 의 6DoF 밀림 벌점 (w 0.75) 을 점수로 바꿈 — 매 step + 0.75 x exp(−밀림). H2d·H2e 는 밀림 벌점을 키우자
+    힘 초과로 일찍 끝내는 쪽을 배웠다 (벌점 + 종료 = 끝내면 이득). 점수면 일찍 끝날수록 손해. 4 초 만점 60 < 누르기 (성공 100 + 깊이 약 55) 라 누르는 쪽이 여전히 이득.
+    env 쪽: 촉각 문턱 배율·채널 끊김 랜덤화 (실기 압력 상승이 sim 가정보다 작다, 2026-11-24 로그)."""
+    name: str = "H2f"
+    succ_reward: float = 100.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    pre_dist_last_s: float = 0.0
+    w_click_depth: float = 1.0
+    w_click_hold6: float = 0.75
+
+
+@configclass
+class H2tRewards(RewardsCfg):
+    """H2t (2026-12-01 사용자): π2 는 '엄지로' 누른다, 검지는 받치기만. H2free (H2c + 밀림 0.125) 가 엄지를 위로 치우고 검지로 눌러
+    버튼이 30 % 쯤만 눌리는 것을 막는다. env h2_thumb_only: 깊이 보상과 성공은 엄지가 버튼을 1 N 넘게 밀고 검지는 버튼에 안 닿을 때만.
+    + 검지가 버튼에 닿으면 −0.5 / step, 검지를 규칙 기반 받침 자세 근처로 −0.5 x 평균 |오차| rad (0.2 rad 어긋나면 80 step 에 −8, 성공 100 대비 작게)."""
+    name: str = "H2t"
+    succ_reward: float = 100.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    pre_dist_last_s: float = 0.0
+    w_click_depth: float = 1.0
+    w_click_slip: float = 0.125
+    w_index_cap: float = 0.5
+    w_index_ref: float = 0.5
+
+
+@configclass
+class H1qRewards(RewardsCfg):
+    """H1q (2026-12-02 사용자: 잔차 없이 짧은 π1). 들기 끝 (엄지·검지 고리로 매단 자세) 저장본에서 시작해 8 초 안에 손 안 6DoF 를 정답으로.
+    H1 의 6DoF 항 (거친 눈금 4 배: 들기 끝은 정답에서 수십 mm) + 끝에 정답 범위 1 초 유지면 성공 20 + 엄지·검지 누르기 준비 자세 0.3 (끝으로 갈수록)."""
+    name: str = "H1q"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_ti_ready: float = 0.3
+
+
+@configclass
+class H1q2Rewards(RewardsCfg):
+    """H1q2 (2026-12-02 사용자: π3·π2 는 고정, π1 은 π3 시작 위치 (snap_pi1 중심) 에 10 mm / 10° 안으로). H1q 와 다른 점:
+    엄지·검지 준비 자세 항 -> 손 20 관절 전체를 π3 시작 손 자세 (snap_pi1 평균) 로, 끝 2 초만 (H1q 는 3지를 한 번도 안 굽혔다).
+    6DoF 항·성공·실패는 H1q 와 같다. 자세 진척 (w_rot_progress) 은 0 — 켠 비교 run 은 hydra env.rewards.w_rot_progress=5 (H1q2r)."""
+    name: str = "H1q2"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_hand_ready: float = 0.3
+    hand_ready_last_s: float = 2.0
+
+
+@configclass
+class H3Rewards(RewardsCfg):
+    """H3 = 새 π3 '버티기' (2026-11-30 밤 사용자, 스킬 3 조각). π1 이 재파지를 끝낸 상태에서 시작해, 규칙 기반 엄지 누르기 + 피펫에 임의 힘·토크 외란을
+    받는 동안 손 안 6DoF 를 정답에 붙잡는다. H1 (6DoF 만) + 손 안 흔들림 벌점 0.05 (재파지가 끝났으니 움직일 이유가 없다 — H1 때 조심한 '검지 밀어 올리기 막음' 이 없음)."""
+    name: str = "H3"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+
+
+@configclass
+class H3TRewards(RewardsCfg):
+    """H3T = H3 + 3지 토크 제곱 벌점 (2026-12-03 사용자: π3 만 토크 줄이기, 벌점 넣기 전·후 비교 — 대조군은 같은 이어받기를 H3 로).
+    λ 1.0: H3 teacher 의 3지 mean (τ/τ_ref)² 가 step 당 약 0.086 → 벌점 약 −0.09 / step = 6DoF 보상 (약 0.5 / step) 의 약 15–20 %, 에피소드 (80 step) 합 약 −7 < 실패 벌점 10 + 남은 6DoF 보상."""
+    name: str = "H3T"
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0

@@ -1,0 +1,1255 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.1.2"
+    }
+    defaultPrim = "allegro_hand_v6_f_right"
+    doc = """Generated from Composed Stage of root layer /tmp/tmpzlbm_qmq/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/usdex_V6_F_R/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/temp_V6_F_R/V6_F_R.usd
+
+
+Generated from Composed Stage of root layer /home/lennon/Downloads/V6_F/urdf/V6_F_R/payloads/base.usd
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    subLayers = [
+        @./robot.usda@
+    ]
+    upAxis = "Z"
+)
+
+def Xform "allegro_hand_v6_f_right" (
+    prepend apiSchemas = ["GeomModelAPI"]
+    assetInfo = {
+        string name = "allegro_hand_v6_f_right"
+    }
+    kind = "component"
+)
+{
+    float3[] extentsHint = [(-0.08159105, -0.032340433, 5.58793e-11), (0.18304706, 0.0363224, 0.2413121), (3.4028235e38, 3.4028235e38, 3.4028235e38), (-3.4028235e38, -3.4028235e38, -3.4028235e38), (3.4028235e38, 3.4028235e38, 3.4028235e38), (-3.4028235e38, -3.4028235e38, -3.4028235e38), (-0.08159106, -0.03234043, 5.587935e-11), (0.18304704, 0.036322393, 0.24131212)]
+
+    def Scope "Materials"
+    {
+    }
+
+    def Scope "Geometry"
+    {
+        def Xform "base_link"
+        {
+            def Xform "Palm" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/Palm>
+            )
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "thumb_0"
+            {
+                quatf xformOp:orient = (0.25866076, 0.0024234543, 0.9659228, -0.00904996)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0.0514459666308452, -0.00185899209086195, 0.0254686635212469)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Finger01_Link01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger01_Link01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "thumb_1"
+                {
+                    quatf xformOp:orient = (-0.70687497, -0.0048495615, 0.70709014, -0.01810432)
+                    float3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (-0.0166177655792121, -0.0120457406229078, -0.0115000000000017)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                    def Xform "Finger01_Link02" (
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger01_Link02>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+
+                    def Xform "thumb_2"
+                    {
+                        quatf xformOp:orient = (0.70687497, -0.0048495615, 0.70709014, -0.01810432)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0.0121978560340643, -0.000228709800638667, 0.0402)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger01_Link03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger01_Link03>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "thumb_3"
+                        {
+                            quatf xformOp:orient = (1, 0, 0, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0354812940922437, -0.00115228882651922, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger01_Link04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger01_Link04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "thumb_s3"
+                            {
+                                quatf xformOp:orient = (-0.5080499, -0.49181834, 0.5080499, -0.49181834)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0395380357187449, -0.00255085944236025, -0.0135000018574381)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger01_Link05" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger01_Link05_1" (
+                                    displayName = "Finger01_Link05"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05_1_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "thumb_s2"
+                            {
+                                quatf xformOp:orient = (0.9659228, -0.009049962, 0.25866082, -0.0024234548)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0145203961137298, -0.015010945482849, -0.0119500211476679)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger01_S02" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_S02>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger01_S02_1" (
+                                    displayName = "Finger01_S02"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_S02_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "Finger01_Link04_1" (
+                                displayName = "Finger01_Link04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger01_Link04_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "thumb_s1"
+                        {
+                            quatf xformOp:orient = (0.9659228, -0.009049962, 0.25866082, -0.0024234548)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0144922299564861, -0.0158787679272764, -0.0119500000000273)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger01_S01" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger01_S01>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "Finger01_S01_1" (
+                                displayName = "Finger01_S01"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger01_S01_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "Finger01_Link03_1" (
+                            displayName = "Finger01_Link03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger01_Link03_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "Finger01_Link02_1" (
+                        displayName = "Finger01_Link02"
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger01_Link02_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+                }
+
+                def Xform "Finger01_Link01_1" (
+                    displayName = "Finger01_Link01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger01_Link01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "index_0"
+            {
+                quatf xformOp:orient = (0.013251266, 0.013251266, 0.7069826, 0.7069826)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0.0448192191986822, -0.0143208213684815, 0.0915000000000002)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Finger02_Link01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger02_Link01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "index_1"
+                {
+                    quatf xformOp:orient = (-0.5, -0.5, 0.5, 0.5)
+                    float3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0.0122000000000267, 0.0209999999999989, 0.00490000000000196)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                    def Xform "Finger02_Link02" (
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger02_Link02>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+
+                    def Xform "index_2"
+                    {
+                        quatf xformOp:orient = (1, 0, 0, 0)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0355000000000008, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger02_Link03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger02_Link03>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "index_3"
+                        {
+                            quatf xformOp:orient = (1, 0, 0, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0354999999999992, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger02_Link04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger02_Link04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "index_s3"
+                            {
+                                quatf xformOp:orient = (-0.5, -0.5, 0.5, -0.5)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0261, -0.00126615654291517, 0.0110999981426163)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger02_Link05" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger02_Link05_1" (
+                                    displayName = "Finger02_Link05"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger02_Link05_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "Finger02_Link04_1" (
+                                displayName = "Finger02_Link04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger02_Link04_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "index_s2"
+                        {
+                            quatf xformOp:orient = (0.7069826, -0.013251266, 0.7069826, -0.013251266)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0204999828057421, -0.014531720593794, 0.0119499788523592)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger02_S04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger02_S04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "Finger02_S04_1" (
+                                displayName = "Finger02_S04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger02_S04_1_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "Finger02_Link03_1" (
+                            displayName = "Finger02_Link03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger02_Link03_1_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "index_s1"
+                    {
+                        quatf xformOp:orient = (0.7069826, -0.013251266, 0.7069826, -0.013251266)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0204999828057424, -0.0145317205937951, 0.0119499788523867)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger02_S03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger02_S04_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "Finger02_S03_1" (
+                            displayName = "Finger02_S03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger02_S04_1_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "Finger02_Link02_1" (
+                        displayName = "Finger02_Link02"
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger02_Link02_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+                }
+
+                def Xform "Finger02_Link01_1" (
+                    displayName = "Finger02_Link01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger02_Link01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "middle_0"
+            {
+                quatf xformOp:orient = (1.1714554e-15, 1.1193691e-15, 0.70710677, 0.70710677)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0.0149999999999994, -0.0132000000000003, 0.103500000000001)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Finger03_Link01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger03_Link01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "middle_1"
+                {
+                    quatf xformOp:orient = (-0.5, -0.5, 0.5, 0.5)
+                    float3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0.0122000000000265, 0.0209999999999993, 0.00490000000000103)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                    def Xform "Finger03_Link02" (
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger03_Link02>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+
+                    def Xform "middle_2"
+                    {
+                        quatf xformOp:orient = (1, 0, 0, 0)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0355000000000005, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger03_Link03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger03_Link02_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "middle_3"
+                        {
+                            quatf xformOp:orient = (1, 0, 0, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0354999999999995, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger03_Link04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger03_Link04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "middle_s3"
+                            {
+                                quatf xformOp:orient = (-0.5, -0.5, 0.5, -0.5)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0260999999999988, -0.00126615654287148, 0.0111034205867149)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger03_Link05" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05_2>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger03_Link05_1" (
+                                    displayName = "Finger03_Link05"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger02_Link05_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "Finger03_Link04_1" (
+                                displayName = "Finger03_Link04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger03_Link04_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "middle_s2"
+                        {
+                            quatf xformOp:orient = (0.70710677, 0, 0.70710677, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0197018976795609, -0.0145317205937929, 0.0115023681246874)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger03_S06" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger03_S06>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "Finger03_S06_1" (
+                                displayName = "Finger03_S06"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger03_S06_1_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "Finger03_Link03_1" (
+                            displayName = "Finger03_Link03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger03_Link03_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "middle_s1"
+                    {
+                        quatf xformOp:orient = (0.70710677, 0, 0.70710677, 0)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0204999828057417, -0.0145317205937929, 0.0119499788523874)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger03_S05" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger03_S06_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "Finger03_S05_1" (
+                            displayName = "Finger03_S05"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger03_S06_1_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "Finger03_Link02_1" (
+                        displayName = "Finger03_Link02"
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger03_Link03_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+                }
+
+                def Xform "Finger03_Link01_1" (
+                    displayName = "Finger03_Link01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger03_Link01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "ring_0"
+            {
+                quatf xformOp:orient = (-0.013251266, -0.013251266, 0.7069826, 0.7069826)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (-0.0148192191986825, -0.0143208213684817, 0.0915000000000011)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Finger04_Link01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger04_Link01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "ring_1"
+                {
+                    quatf xformOp:orient = (-0.5, -0.5, 0.5, 0.5)
+                    float3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0.012199999999999, 0.0209999999999993, 0.00490000000000129)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                    def Xform "Finger04_Link02" (
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger02_Link03_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+
+                    def Xform "ring_2"
+                    {
+                        quatf xformOp:orient = (1, 0, 0, 0)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0355000000000005, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger04_Link03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger04_Link03>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "ring_3"
+                        {
+                            quatf xformOp:orient = (1, 0, 0, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0354999999999995, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger04_Link04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger04_Link04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "ring_s3"
+                            {
+                                quatf xformOp:orient = (-0.5, -0.5, 0.5, -0.5)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0260999999999989, -0.00126615654287155, 0.0111034205867148)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger04_Link05" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05_3>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger04_Link05_1" (
+                                    displayName = "Finger04_Link05"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger04_Link05_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "Finger04_Link04_1" (
+                                displayName = "Finger04_Link04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger04_Link04_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "ring_s2"
+                        {
+                            quatf xformOp:orient = (0.7069826, 0.013251266, 0.7069826, 0.013251266)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0204999828057417, -0.0145317205937929, 0.0119499788523873)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger04_S08" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger04_S08>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "Finger04_S08_1" (
+                                displayName = "Finger04_S08"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger04_S08_1_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "Finger04_Link03_1" (
+                            displayName = "Finger04_Link03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger04_Link03_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "ring_s1"
+                    {
+                        quatf xformOp:orient = (0.7069826, 0.013251266, 0.7069826, 0.013251266)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0204999828057418, -0.0145317205937932, 0.0119499788523599)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger04_S07" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger04_S08_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "Finger04_S07_1" (
+                            displayName = "Finger04_S07"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger04_S08_1_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "Finger04_Link02_1" (
+                        displayName = "Finger04_Link02"
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger04_Link02_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+                }
+
+                def Xform "Finger04_Link01_1" (
+                    displayName = "Finger04_Link01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger04_Link01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "pinky_0"
+            {
+                quatf xformOp:orient = (-0.026460774, -0.026460774, 0.7066115, 0.7066115)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (-0.0444714502324283, -0.0165473302342995, 0.076000000000001)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Finger05_Link01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger05_Link01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "pinky_1"
+                {
+                    quatf xformOp:orient = (-0.45098278, -0.4580369, 0.53870416, 0.5446233)
+                    float3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0.0156612663177804, 0.0185624550457146, 0.00490000000000104)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                    def Xform "Finger05_Link02" (
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger05_Link02>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+
+                    def Xform "pinky_2"
+                    {
+                        quatf xformOp:orient = (1, 0, 0, 0)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0354969897254881, -0.000462299068386607, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger05_Link03" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger05_Link02_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "pinky_3"
+                        {
+                            quatf xformOp:orient = (1, 0, 0, 0)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0354969897254871, -0.000462299068385486, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger05_Link04" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger05_Link04>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "pinky_s3"
+                            {
+                                quatf xformOp:orient = (0.5032451, 0.4967337, -0.5032451, 0.4967337)
+                                float3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (-0.0260812982773234, -0.00160593666135534, 0.0111034205867106)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                                def Xform "Finger05_Link05" (
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger01_Link05_4>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+
+                                def Xform "Finger05_Link05_1" (
+                                    displayName = "Finger05_Link05"
+                                    instanceable = true
+                                    prepend references = @./instances.usda@</Instances/Finger05_Link05_1>
+                                )
+                                {
+                                    quatd xformOp:orient = (1, 0, 0, 0)
+                                    double3 xformOp:scale = (1, 1, 1)
+                                    double3 xformOp:translate = (0, 0, 0)
+                                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                                }
+                            }
+
+                            def Xform "Finger05_Link04_1" (
+                                displayName = "Finger05_Link04"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger05_Link04_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "pinky_s2"
+                        {
+                            quatf xformOp:orient = (0.64216715, 0.02368116, 0.76567835, 0.028235873)
+                            float3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (-0.0203090050179016, -0.0147974495651999, 0.0119499788523845)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                            def Xform "Finger05_S10" (
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger05_S10>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+
+                            def Xform "Finger05_S10_1" (
+                                displayName = "Finger05_S10"
+                                instanceable = true
+                                prepend references = @./instances.usda@</Instances/Finger05_S10_1_1>
+                            )
+                            {
+                                quatd xformOp:orient = (1, 0, 0, 0)
+                                double3 xformOp:scale = (1, 1, 1)
+                                double3 xformOp:translate = (0, 0, 0)
+                                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                            }
+                        }
+
+                        def Xform "Finger05_Link03_1" (
+                            displayName = "Finger05_Link03"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger05_Link03_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "pinky_s1"
+                    {
+                        quatf xformOp:orient = (0.64216715, 0.02368116, 0.76567835, 0.028235873)
+                        float3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (-0.0203090050179015, -0.0147974495652, 0.0119499788523858)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                        def Xform "Finger05_S09" (
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger05_S10_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+
+                        def Xform "Finger05_S09_1" (
+                            displayName = "Finger05_S09"
+                            instanceable = true
+                            prepend references = @./instances.usda@</Instances/Finger05_S10_1_1>
+                        )
+                        {
+                            quatd xformOp:orient = (1, 0, 0, 0)
+                            double3 xformOp:scale = (1, 1, 1)
+                            double3 xformOp:translate = (0, 0, 0)
+                            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                        }
+                    }
+
+                    def Xform "Finger05_Link02_1" (
+                        displayName = "Finger05_Link02"
+                        instanceable = true
+                        prepend references = @./instances.usda@</Instances/Finger05_Link02_1_1>
+                    )
+                    {
+                        quatd xformOp:orient = (1, 0, 0, 0)
+                        double3 xformOp:scale = (1, 1, 1)
+                        double3 xformOp:translate = (0, 0, 0)
+                        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                    }
+                }
+
+                def Xform "Finger05_Link01_1" (
+                    displayName = "Finger05_Link01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Finger05_Link01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "palm_s1"
+            {
+                quatf xformOp:orient = (-1.6081226e-16, -1.6155446e-15, 1, 1.6155446e-15)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0.0221306803655762, -0.0285809044272525, 0.0742452249901964)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Palm_01" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_01>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "Palm_01_1" (
+                    displayName = "Palm_01"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_01_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "palm_s2"
+            {
+                quatf xformOp:orient = (-1.6081226e-16, -1.6155446e-15, 1, 1.6155446e-15)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (-0.0177687009927135, -0.0295572324734583, 0.0531574496352091)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Palm_02" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_02>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "Palm_02_1" (
+                    displayName = "Palm_02"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_02_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "palm_s3"
+            {
+                quatf xformOp:orient = (-1.6081226e-16, -1.6155446e-15, 1, 1.6155446e-15)
+                float3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (-0.0163868843705003, -0.029833501503601, 0.0217841784660166)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+                def Xform "Palm_03" (
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_03>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+
+                def Xform "Palm_03_1" (
+                    displayName = "Palm_03"
+                    instanceable = true
+                    prepend references = @./instances.usda@</Instances/Palm_03_1>
+                )
+                {
+                    quatd xformOp:orient = (1, 0, 0, 0)
+                    double3 xformOp:scale = (1, 1, 1)
+                    double3 xformOp:translate = (0, 0, 0)
+                    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+                }
+            }
+
+            def Xform "Palm_1" (
+                displayName = "Palm"
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/Palm_1>
+            )
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+        }
+    }
+
+    def Scope "Physics"
+    {
+    }
+
+    def Scope "VisualMaterials"
+    {
+    }
+}
+

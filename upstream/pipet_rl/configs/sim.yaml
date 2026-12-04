@@ -1,0 +1,38 @@
+# 시뮬레이션 공통 설정 (pipet_rl/envs/scene.py)
+
+physics_hz: 120
+substeps: 2
+control_hz: 20               # 정책 주기. 물리 step 수 = physics_hz / control_hz
+position_iterations: 12
+velocity_iterations: 1
+contact_offset: 0.002
+env_spacing_m: 1.2
+
+arm:
+  stiffness: 20000.0
+  damping: 1000.0
+  ik_lambda: 0.05            # DLS 감쇠
+  dq_max_deg: 3.0            # IK 한 물리 step 의 관절 변화 상한
+  mm_s_per_pct: 1.0          # demo_1 속도: vel % x ARM_SPEED(10 %) -> vel 100 = 100 mm/s (가정)
+  deg_s_per_pct: 1.8         # movej / 방향 전환: vel 100 = 180 °/s x 10 % = 18 °/s (가정)
+
+hand:
+  # 실기는 전류 기반 위치 제어 (goal_curr 가 상한). sim 은 위치 PD 의 목표를 실측 ± tau_max / stiffness 로 묶어
+  # 토크 상한을 흉내 낸다.
+  # 실측 (reference/wrfm_alignment.html 3 절, 엄지·검지로 맞춘 값): 위치 서보 강성 2.32 N·m/rad, 힘 한계 ±0.92 N·m,
+  # 관절 마찰 = 강성 x 불감대 (0.006-0.010 rad).
+  stiffness: 2.32            # N·m / rad (실측)
+  torque_limit_nm: 0.92      # (실측) 어떤 전류 상한을 줘도 이 값을 넘지 않는다
+  joint_friction_nm: 0.0186  # 2.32 x 0.008 rad (불감대 중간값)
+  pad_friction: 0.5          # 손 패드 (같은 문서의 가정값)
+  damping: 0.05              # N·m·s / rad (가정)
+  # 전류 모델 (pipet_rl/current.py): 실기 손은 위치 오차에 비례하는 전류를 내고 (P 제어), goal_curr 에서 잘린다.
+  #   I [mA] = clip(kp_ma_per_deg x (목표 - 실측)[deg], ± goal_curr) + bias
+  # kp_ma_per_deg 는 demo_1 스크립트의 실측 메모 (2026-10-29, up 자세 검지 J0: "남은 오차 1° 당 ~36 mA").
+  # 토크 상수는 두 실측에서 나온다: 2.32 N·m/rad ÷ (36 mA/deg = 2063 mA/rad) = 1.125 N·m/A
+  #   -> 300 mA = 0.34 N·m, 800 mA (최대 goal_curr) = 0.90 N·m (힘 한계 실측 0.92 N·m 와 맞는다).
+  # 관절 하나 (검지 J0) 에서 잰 값을 전 관절에 쓰는 것은 가정 - 실기 전류 기록으로 tools/compare_current.py --fit 해서 고친다.
+  kp_ma_per_deg: 36.0
+  max_goal_ma: 800
+  baseline_current_ma: 300
+  bias_ma: 0.0               # 관절 공통 offset (기록으로 맞춘다)

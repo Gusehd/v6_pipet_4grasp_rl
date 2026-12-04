@@ -1,0 +1,30 @@
+# 딸깍 시험 (규칙 기반 성공 판정, PLAN 2 절). pipet_regrasp/click.py 가 읽는다.
+# 2026-11-17: press_joint 는 잠정값 (ejector, 실기 push_tip 과 같음). 누름 관절·각도는 실기 동작에서 정함 (아래).
+
+press_joint: ejector_joint     # ejector_joint (엄지 패들, demo_1 push_tip) 또는 button_joint (정면 트리거)
+# 버튼 변위 기준 [m] 은 upstream configs/pipette.yaml buttons.<press_joint>.pressed_m (이젝터 10 mm, 트리거 2 mm)
+# 2026-11-17: 지금 피펫 모델에서 엄지는 이젝터를 2–3.5 mm 까지만 민다 (docs/goal_pose.md 8 절). 기준을 바꾸려면 아래 값 [mm] 을 넣는다 (2026-11-18 사용자: 10 mm 보다 덜 눌려도 됨 → 2.5 로 임시)
+pressed_mm_override: 10.0
+# 2026-11-20 사용자: '잘 누르는지' 가 성공 기준. 1 cm 정도 깊이 + 누른 상태 1 초 유지. (예전 2.5 mm, 순간 판정)
+hold_s: 1.0                    # 성공 조건 전부가 이 시간 동안 연속으로 맞아야 성공 (중간에 하나라도 깨지면 다시 0 부터)
+
+# 2026-11-17 사용자 결정: 실기 누름 동작 (demo_1 rdy_push_tip -> push_tip, 실기 로그 run_20261105) 을 따른다.
+# 실기는 엄지 J2 (URDF rh_F01_J03) 를 굽혀 누른다 (명령 30 -> 90 실기 deg, 측정 31 -> 66 에서 이젝터에 막힘, 769 mA).
+# 여러 관절을 움직일 필요는 없어 J2 하나만. 굽힘 = 실기 명령 +60 실기 deg = 60 x 4096/360 / scale(706.6) = 0.966 rad = 55.4°
+click_joints: [rh_F01_J03]     # 움직이는 엄지 관절 (URDF 이름)
+click_delta_deg: 55.4          # 최대 추가 굽힘 (sim rad 기준 deg). 관절 한계에서 잘린다
+click_time_s: 0.5              # 0 -> click_delta_deg 를 이 시간에 걸쳐 (등속, demo push_tip 500 ms)
+settle_s: 1.2                  # 램프 끝에서 더 기다리는 시간 (이 동안도 판정). hold_s 보다 길게 (2026-11-20: 0.2 -> 1.2)
+success_anytime: true          # true: 도중 한 번이라도 (hold_s 유지까지) 성공하면 1. false: 마지막 순간만 판정
+thumb_current_ma: 800          # 엄지 전류 상한 (demo_1 push_tip 의 thumb_cur)
+
+# 성공 조건 (모두)
+max_slip_mm: 5.0               # 피펫이 손 (rh_Palm) 기준으로 움직인 거리
+max_slip_deg: 5.0              # 피펫이 손 기준으로 돈 각도
+min_three_contacts: 2          # 중지·약지·소지 중 접촉한 손가락 수 (판정 순간)
+contact_threshold_n: 0.05      # 접촉으로 볼 최소 힘 [N]
+max_button0_frac: 0.5          # 딸깍 시작 순간 버튼 변위가 pressed_m 의 이 비율 이상이면 성공 안 줌 (이미 눌려 있던 것은 딸깍이 아니다)
+
+# 사전 판정 (기하, 매 step 로그 / shaping 용)
+pre_max_dist_mm: 5.0           # 엄지 끝 ↔ 버튼 면 거리
+pre_max_angle_deg: 30.0        # 엄지 굽힘 방향 ↔ 버튼 누름 방향

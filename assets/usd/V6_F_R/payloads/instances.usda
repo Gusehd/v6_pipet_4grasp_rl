@@ -1,0 +1,2310 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.1.2"
+    }
+    doc = """Generated from Composed Stage of root layer /tmp/tmpzlbm_qmq/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/usdex_V6_F_R/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/temp_V6_F_R/V6_F_R.usd
+
+
+Generated from Composed Stage of root layer /home/lennon/Downloads/V6_F/urdf/V6_F_R/payloads/base.usd
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Scope "Instances"
+{
+    def Xform "Palm" (
+        prepend references = @./geometries.usd@</Geometries/Palm>
+    )
+    {
+        over "Palm"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Palm/VisualMaterials/shell>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Palm/VisualMaterials/part>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Palm/VisualMaterials/metal>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Palm/VisualMaterials/black>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link01" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link01>
+    )
+    {
+        over "Finger01_Link01"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link01/VisualMaterials/shell_1>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link01/VisualMaterials/part_1>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link01/VisualMaterials/metal_1>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link01/VisualMaterials/black_1>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_1" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_1" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_1" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_1" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link02" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link02>
+    )
+    {
+        over "Finger01_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link02/VisualMaterials/shell_2>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link02/VisualMaterials/metal_2>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_2" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "metal_2" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link03" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link03>
+    )
+    {
+        over "Finger01_Link03"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link03/VisualMaterials/shell_3>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link03/VisualMaterials/part_2>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link03/VisualMaterials/metal_3>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link03/VisualMaterials/black_2>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_3" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_2" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_3" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_2" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link04" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link04>
+    )
+    {
+        over "Finger01_Link04"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link04/VisualMaterials/shell_4>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link04/VisualMaterials/part_3>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link04/VisualMaterials/metal_4>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger01_Link04/VisualMaterials/black_3>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_4" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_3" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_4" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_3" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05>
+    )
+    {
+        over "Finger01_Link05" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_Link05/VisualMaterials/black_4>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_4" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05>
+    )
+    {
+        over "Finger01_Link05" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_Link05_1/VisualMaterials/black_10>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_10" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05_2" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05>
+    )
+    {
+        over "Finger01_Link05" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_Link05_2/VisualMaterials/black_16>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_16" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05_3" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05>
+    )
+    {
+        over "Finger01_Link05" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_Link05_3/VisualMaterials/black_22>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_22" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05_4" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05>
+    )
+    {
+        over "Finger01_Link05" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_Link05_4/VisualMaterials/black_28>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_28" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_Link05_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link05_1>
+    )
+    {
+        over "Finger01_Link05_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_S02" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_S02>
+    )
+    {
+        over "Finger01_S02" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_S02/VisualMaterials/black_5>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_5" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_S02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_S02_1>
+    )
+    {
+        over "Finger01_S02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_Link04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link04_1>
+    )
+    {
+        over "Finger01_Link04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_S01" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_S01>
+    )
+    {
+        over "Finger01_S01" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger01_S01/VisualMaterials/black_6>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_6" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger01_S01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_S01_1>
+    )
+    {
+        over "Finger01_S01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_Link03_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link03_1>
+    )
+    {
+        over "Finger01_Link03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_Link02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link02_1>
+    )
+    {
+        over "Finger01_Link02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger01_Link01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger01_Link01_1>
+    )
+    {
+        over "Finger01_Link01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_Link01" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link01>
+    )
+    {
+        over "Finger02_Link01"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link01/VisualMaterials/shell_5>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link01/VisualMaterials/part_4>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link01/VisualMaterials/metal_5>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link01/VisualMaterials/black_7>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_5" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_4" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_5" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_7" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_Link02" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link02>
+    )
+    {
+        over "Finger02_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link02/VisualMaterials/shell_6>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link02/VisualMaterials/part_5>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link02/VisualMaterials/metal_6>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link02/VisualMaterials/black_8>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_6" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_5" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_6" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_8" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_Link03" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link03>
+    )
+    {
+        over "Finger02_Link03"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03/VisualMaterials/shell_7>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03/VisualMaterials/part_6>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03/VisualMaterials/metal_7>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03/VisualMaterials/black_9>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_7" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_6" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_7" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_9" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_Link03_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link03>
+    )
+    {
+        over "Finger02_Link03"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03_1/VisualMaterials/shell_14>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03_1/VisualMaterials/part_13>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03_1/VisualMaterials/metal_14>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link03_1/VisualMaterials/black_20>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_14" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_13" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_14" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_20" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_Link04" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link04>
+    )
+    {
+        over "Finger02_Link04"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link04/VisualMaterials/shell_8>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link04/VisualMaterials/part_7>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger02_Link04/VisualMaterials/metal_8>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_8" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_7" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_8" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_Link05_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link05_1>
+    )
+    {
+        over "Finger02_Link05_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_Link04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link04_1>
+    )
+    {
+        over "Finger02_Link04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_S04" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_S04>
+    )
+    {
+        over "Finger02_S04" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger02_S04/VisualMaterials/black_11>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_11" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_S04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_S04>
+    )
+    {
+        over "Finger02_S04" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger02_S04_1/VisualMaterials/black_12>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_12" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger02_S04_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_S04_1>
+    )
+    {
+        over "Finger02_S04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_Link03_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link03_1>
+    )
+    {
+        over "Finger02_Link03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_Link02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link02_1>
+    )
+    {
+        over "Finger02_Link02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger02_Link01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger02_Link01_1>
+    )
+    {
+        over "Finger02_Link01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger03_Link01" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link01>
+    )
+    {
+        over "Finger03_Link01"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link01/VisualMaterials/shell_9>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link01/VisualMaterials/part_8>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link01/VisualMaterials/metal_9>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link01/VisualMaterials/black_13>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_9" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_8" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_9" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_13" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_Link02" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link02>
+    )
+    {
+        over "Finger03_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02/VisualMaterials/shell_10>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02/VisualMaterials/part_9>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02/VisualMaterials/metal_10>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02/VisualMaterials/black_14>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_10" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_9" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_10" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_14" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_Link02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link02>
+    )
+    {
+        over "Finger03_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02_1/VisualMaterials/shell_11>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02_1/VisualMaterials/part_10>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02_1/VisualMaterials/metal_11>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link02_1/VisualMaterials/black_15>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_11" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_10" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_11" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_15" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_Link04" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link04>
+    )
+    {
+        over "Finger03_Link04"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link04/VisualMaterials/shell_12>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link04/VisualMaterials/part_11>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger03_Link04/VisualMaterials/metal_12>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_12" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_11" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_12" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_Link04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link04_1>
+    )
+    {
+        over "Finger03_Link04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger03_S06" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_S06>
+    )
+    {
+        over "Finger03_S06" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger03_S06/VisualMaterials/black_17>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_17" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_S06_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_S06>
+    )
+    {
+        over "Finger03_S06" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger03_S06_1/VisualMaterials/black_18>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_18" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger03_S06_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_S06_1>
+    )
+    {
+        over "Finger03_S06_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger03_Link03_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link03_1>
+    )
+    {
+        over "Finger03_Link03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger03_Link01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger03_Link01_1>
+    )
+    {
+        over "Finger03_Link01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_Link01" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link01>
+    )
+    {
+        over "Finger04_Link01"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link01/VisualMaterials/shell_13>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link01/VisualMaterials/part_12>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link01/VisualMaterials/metal_13>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link01/VisualMaterials/black_19>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_13" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_12" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_13" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_19" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger04_Link03" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link03>
+    )
+    {
+        over "Finger04_Link03"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link03/VisualMaterials/shell_15>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link03/VisualMaterials/part_14>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link03/VisualMaterials/metal_15>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link03/VisualMaterials/black_21>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_15" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_14" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_15" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_21" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger04_Link04" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link04>
+    )
+    {
+        over "Finger04_Link04"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link04/VisualMaterials/shell_16>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link04/VisualMaterials/part_15>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger04_Link04/VisualMaterials/metal_16>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_16" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_15" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_16" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger04_Link05_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link05_1>
+    )
+    {
+        over "Finger04_Link05_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_Link04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link04_1>
+    )
+    {
+        over "Finger04_Link04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_S08" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_S08>
+    )
+    {
+        over "Finger04_S08" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger04_S08/VisualMaterials/black_23>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_23" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger04_S08_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_S08>
+    )
+    {
+        over "Finger04_S08" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger04_S08_1/VisualMaterials/black_24>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_24" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger04_S08_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_S08_1>
+    )
+    {
+        over "Finger04_S08_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_Link03_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link03_1>
+    )
+    {
+        over "Finger04_Link03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_Link02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link02_1>
+    )
+    {
+        over "Finger04_Link02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger04_Link01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger04_Link01_1>
+    )
+    {
+        over "Finger04_Link01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_Link01" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link01>
+    )
+    {
+        over "Finger05_Link01"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link01/VisualMaterials/shell_17>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link01/VisualMaterials/part_16>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link01/VisualMaterials/metal_17>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link01/VisualMaterials/black_25>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_17" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_16" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_17" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_25" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_Link02" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link02>
+    )
+    {
+        over "Finger05_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02/VisualMaterials/shell_18>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02/VisualMaterials/part_17>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02/VisualMaterials/metal_18>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02/VisualMaterials/black_26>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_18" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_17" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_18" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_26" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_Link02_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link02>
+    )
+    {
+        over "Finger05_Link02"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02_1/VisualMaterials/shell_19>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02_1/VisualMaterials/part_18>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02_1/VisualMaterials/metal_19>
+            }
+
+            over "GeomSubset_004" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link02_1/VisualMaterials/black_27>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_19" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_18" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_19" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+
+            def Material "black_27" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_Link04" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link04>
+    )
+    {
+        over "Finger05_Link04"
+        {
+            token subsetFamily:materialBind:familyType = "partition"
+
+            over "GeomSubset_001" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link04/VisualMaterials/shell_20>
+            }
+
+            over "GeomSubset_002" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link04/VisualMaterials/part_19>
+            }
+
+            over "GeomSubset_003" (
+                apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                custom rel material:binding
+                prepend rel material:binding = </Instances/Finger05_Link04/VisualMaterials/metal_20>
+            }
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "shell_20" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/shell>
+            )
+            {
+            }
+
+            def Material "part_19" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/part>
+            )
+            {
+            }
+
+            def Material "metal_20" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/metal>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_Link05_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link05_1>
+    )
+    {
+        over "Finger05_Link05_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_Link04_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link04_1>
+    )
+    {
+        over "Finger05_Link04_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_S10" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_S10>
+    )
+    {
+        over "Finger05_S10" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger05_S10/VisualMaterials/black_29>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_29" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_S10_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_S10>
+    )
+    {
+        over "Finger05_S10" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Finger05_S10_1/VisualMaterials/black_30>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_30" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Finger05_S10_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_S10_1>
+    )
+    {
+        over "Finger05_S10_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_Link03_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link03_1>
+    )
+    {
+        over "Finger05_Link03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_Link02_1_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link02_1>
+    )
+    {
+        over "Finger05_Link02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Finger05_Link01_1" (
+        prepend references = @./geometries.usd@</Geometries/Finger05_Link01_1>
+    )
+    {
+        over "Finger05_Link01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Palm_01" (
+        prepend references = @./geometries.usd@</Geometries/Palm_01>
+    )
+    {
+        over "Palm_01" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Palm_01/VisualMaterials/black_31>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_31" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Palm_01_1" (
+        prepend references = @./geometries.usd@</Geometries/Palm_01_1>
+    )
+    {
+        over "Palm_01_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Palm_02" (
+        prepend references = @./geometries.usd@</Geometries/Palm_02>
+    )
+    {
+        over "Palm_02" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Palm_02/VisualMaterials/black_32>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_32" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Palm_02_1" (
+        prepend references = @./geometries.usd@</Geometries/Palm_02_1>
+    )
+    {
+        over "Palm_02_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Palm_03" (
+        prepend references = @./geometries.usd@</Geometries/Palm_03>
+    )
+    {
+        over "Palm_03" (
+            apiSchemas = ["MaterialBindingAPI"]
+        )
+        {
+            custom rel material:binding
+            prepend rel material:binding = </Instances/Palm_03/VisualMaterials/black_33>
+        }
+
+        def Scope "VisualMaterials"
+        {
+            def Material "black_33" (
+                instanceable = true
+                prepend references = @./materials.usda@</Materials/black>
+            )
+            {
+            }
+        }
+    }
+
+    def Xform "Palm_03_1" (
+        prepend references = @./geometries.usd@</Geometries/Palm_03_1>
+    )
+    {
+        over "Palm_03_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+
+    def Xform "Palm_1" (
+        prepend references = @./geometries.usd@</Geometries/Palm_1>
+    )
+    {
+        over "Palm_1" (
+            apiSchemas = ["PhysicsCollisionAPI", "NewtonCollisionAPI", "PhysicsMeshCollisionAPI", "NewtonMeshCollisionAPI"]
+        )
+        {
+            token physics:approximation = "convexHull"
+            token purpose = "guide"
+        }
+    }
+}
+

@@ -1,0 +1,827 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.1.2"
+    }
+    defaultPrim = "allegro_hand_v6_f_right"
+    doc = """Generated from Composed Stage of root layer /tmp/tmpzlbm_qmq/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/usdex_V6_F_R/allegro_hand_v6_f_right.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_V6_F_R_t0fjbm2e/temp_V6_F_R/V6_F_R.usd
+
+
+Generated from Composed Stage of root layer /home/lennon/Downloads/V6_F/urdf/V6_F_R/payloads/base.usd
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    subLayers = [
+        @./physics.usda@
+    ]
+    upAxis = "Z"
+)
+
+over "allegro_hand_v6_f_right"
+{
+    over "Physics"
+    {
+        def MjcActuator "joint00_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint00>
+        }
+
+        def MjcActuator "joint01_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint01>
+        }
+
+        def MjcActuator "joint02_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint02>
+        }
+
+        def MjcActuator "joint03_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint03>
+        }
+
+        def MjcActuator "joint10_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint10>
+        }
+
+        def MjcActuator "joint11_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint11>
+        }
+
+        def MjcActuator "joint12_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint12>
+        }
+
+        def MjcActuator "joint13_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint13>
+        }
+
+        def MjcActuator "joint20_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint20>
+        }
+
+        def MjcActuator "joint21_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint21>
+        }
+
+        def MjcActuator "joint22_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint22>
+        }
+
+        def MjcActuator "joint23_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint23>
+        }
+
+        def MjcActuator "joint30_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint30>
+        }
+
+        def MjcActuator "joint31_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint31>
+        }
+
+        def MjcActuator "joint32_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint32>
+        }
+
+        def MjcActuator "joint33_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint33>
+        }
+
+        def MjcActuator "joint40_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint40>
+        }
+
+        def MjcActuator "joint41_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint41>
+        }
+
+        def MjcActuator "joint42_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint42>
+        }
+
+        def MjcActuator "joint43_actuator"
+        {
+            uniform double mjc:forceRange:max = 0.9200000166893005
+            uniform double mjc:forceRange:min = -0.9200000166893005
+            custom rel mjc:target
+            prepend rel mjc:target = </allegro_hand_v6_f_right/Physics/joint43>
+        }
+
+        over "root_joint"
+        {
+        }
+
+        over "joint00" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint01" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint02" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint03" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint0s3"
+        {
+        }
+
+        over "joint0s2"
+        {
+        }
+
+        over "joint0s1"
+        {
+        }
+
+        over "joint10" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint11" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint12" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint13" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint1s3"
+        {
+        }
+
+        over "joint1s2"
+        {
+        }
+
+        over "joint1s1"
+        {
+        }
+
+        over "joint20" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint21" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint22" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint23" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint2s3"
+        {
+        }
+
+        over "joint2s2"
+        {
+        }
+
+        over "joint2s1"
+        {
+        }
+
+        over "joint30" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint31" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint32" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint33" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint3s3"
+        {
+        }
+
+        over "joint3s2"
+        {
+        }
+
+        over "joint3s1"
+        {
+        }
+
+        over "joint40" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint41" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint42" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint43" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+        }
+
+        over "joint4s3"
+        {
+        }
+
+        over "joint4s2"
+        {
+        }
+
+        over "joint4s1"
+        {
+        }
+
+        over "joint5s1"
+        {
+        }
+
+        over "joint5s2"
+        {
+        }
+
+        over "joint5s3"
+        {
+        }
+    }
+
+    over "Geometry"
+    {
+        over "base_link"
+        {
+            over "thumb_0"
+            {
+                over "thumb_1"
+                {
+                    over "thumb_2"
+                    {
+                        over "thumb_3"
+                        {
+                            over "thumb_s3"
+                            {
+                                over "Finger01_Link05"
+                                {
+                                }
+
+                                over "Finger01_Link05_1"
+                                {
+                                }
+                            }
+
+                            over "thumb_s2"
+                            {
+                                over "Finger01_S02"
+                                {
+                                }
+
+                                over "Finger01_S02_1"
+                                {
+                                }
+                            }
+
+                            over "Finger01_Link04"
+                            {
+                            }
+
+                            over "Finger01_Link04_1"
+                            {
+                            }
+                        }
+
+                        over "thumb_s1"
+                        {
+                            over "Finger01_S01"
+                            {
+                            }
+
+                            over "Finger01_S01_1"
+                            {
+                            }
+                        }
+
+                        over "Finger01_Link03"
+                        {
+                        }
+
+                        over "Finger01_Link03_1"
+                        {
+                        }
+                    }
+
+                    over "Finger01_Link02"
+                    {
+                    }
+
+                    over "Finger01_Link02_1"
+                    {
+                    }
+                }
+
+                over "Finger01_Link01"
+                {
+                }
+
+                over "Finger01_Link01_1"
+                {
+                }
+            }
+
+            over "index_0"
+            {
+                over "index_1"
+                {
+                    over "index_2"
+                    {
+                        over "index_3"
+                        {
+                            over "index_s3"
+                            {
+                                over "Finger02_Link05"
+                                {
+                                }
+
+                                over "Finger02_Link05_1"
+                                {
+                                }
+                            }
+
+                            over "Finger02_Link04"
+                            {
+                            }
+
+                            over "Finger02_Link04_1"
+                            {
+                            }
+                        }
+
+                        over "index_s2"
+                        {
+                            over "Finger02_S04"
+                            {
+                            }
+
+                            over "Finger02_S04_1"
+                            {
+                            }
+                        }
+
+                        over "Finger02_Link03"
+                        {
+                        }
+
+                        over "Finger02_Link03_1"
+                        {
+                        }
+                    }
+
+                    over "index_s1"
+                    {
+                        over "Finger02_S03"
+                        {
+                        }
+
+                        over "Finger02_S03_1"
+                        {
+                        }
+                    }
+
+                    over "Finger02_Link02"
+                    {
+                    }
+
+                    over "Finger02_Link02_1"
+                    {
+                    }
+                }
+
+                over "Finger02_Link01"
+                {
+                }
+
+                over "Finger02_Link01_1"
+                {
+                }
+            }
+
+            over "middle_0"
+            {
+                over "middle_1"
+                {
+                    over "middle_2"
+                    {
+                        over "middle_3"
+                        {
+                            over "middle_s3"
+                            {
+                                over "Finger03_Link05"
+                                {
+                                }
+
+                                over "Finger03_Link05_1"
+                                {
+                                }
+                            }
+
+                            over "Finger03_Link04"
+                            {
+                            }
+
+                            over "Finger03_Link04_1"
+                            {
+                            }
+                        }
+
+                        over "middle_s2"
+                        {
+                            over "Finger03_S06"
+                            {
+                            }
+
+                            over "Finger03_S06_1"
+                            {
+                            }
+                        }
+
+                        over "Finger03_Link03"
+                        {
+                        }
+
+                        over "Finger03_Link03_1"
+                        {
+                        }
+                    }
+
+                    over "middle_s1"
+                    {
+                        over "Finger03_S05"
+                        {
+                        }
+
+                        over "Finger03_S05_1"
+                        {
+                        }
+                    }
+
+                    over "Finger03_Link02"
+                    {
+                    }
+
+                    over "Finger03_Link02_1"
+                    {
+                    }
+                }
+
+                over "Finger03_Link01"
+                {
+                }
+
+                over "Finger03_Link01_1"
+                {
+                }
+            }
+
+            over "ring_0"
+            {
+                over "ring_1"
+                {
+                    over "ring_2"
+                    {
+                        over "ring_3"
+                        {
+                            over "ring_s3"
+                            {
+                                over "Finger04_Link05"
+                                {
+                                }
+
+                                over "Finger04_Link05_1"
+                                {
+                                }
+                            }
+
+                            over "Finger04_Link04"
+                            {
+                            }
+
+                            over "Finger04_Link04_1"
+                            {
+                            }
+                        }
+
+                        over "ring_s2"
+                        {
+                            over "Finger04_S08"
+                            {
+                            }
+
+                            over "Finger04_S08_1"
+                            {
+                            }
+                        }
+
+                        over "Finger04_Link03"
+                        {
+                        }
+
+                        over "Finger04_Link03_1"
+                        {
+                        }
+                    }
+
+                    over "ring_s1"
+                    {
+                        over "Finger04_S07"
+                        {
+                        }
+
+                        over "Finger04_S07_1"
+                        {
+                        }
+                    }
+
+                    over "Finger04_Link02"
+                    {
+                    }
+
+                    over "Finger04_Link02_1"
+                    {
+                    }
+                }
+
+                over "Finger04_Link01"
+                {
+                }
+
+                over "Finger04_Link01_1"
+                {
+                }
+            }
+
+            over "pinky_0"
+            {
+                over "pinky_1"
+                {
+                    over "pinky_2"
+                    {
+                        over "pinky_3"
+                        {
+                            over "pinky_s3"
+                            {
+                                over "Finger05_Link05"
+                                {
+                                }
+
+                                over "Finger05_Link05_1"
+                                {
+                                }
+                            }
+
+                            over "Finger05_Link04"
+                            {
+                            }
+
+                            over "Finger05_Link04_1"
+                            {
+                            }
+                        }
+
+                        over "pinky_s2"
+                        {
+                            over "Finger05_S10"
+                            {
+                            }
+
+                            over "Finger05_S10_1"
+                            {
+                            }
+                        }
+
+                        over "Finger05_Link03"
+                        {
+                        }
+
+                        over "Finger05_Link03_1"
+                        {
+                        }
+                    }
+
+                    over "pinky_s1"
+                    {
+                        over "Finger05_S09"
+                        {
+                        }
+
+                        over "Finger05_S09_1"
+                        {
+                        }
+                    }
+
+                    over "Finger05_Link02"
+                    {
+                    }
+
+                    over "Finger05_Link02_1"
+                    {
+                    }
+                }
+
+                over "Finger05_Link01"
+                {
+                }
+
+                over "Finger05_Link01_1"
+                {
+                }
+            }
+
+            over "palm_s1"
+            {
+                over "Palm_01"
+                {
+                }
+
+                over "Palm_01_1"
+                {
+                }
+            }
+
+            over "palm_s2"
+            {
+                over "Palm_02"
+                {
+                }
+
+                over "Palm_02_1"
+                {
+                }
+            }
+
+            over "palm_s3"
+            {
+                over "Palm_03"
+                {
+                }
+
+                over "Palm_03_1"
+                {
+                }
+            }
+
+            over "Palm"
+            {
+            }
+
+            over "Palm_1"
+            {
+            }
+        }
+    }
+
+    over "Materials"
+    {
+    }
+
+    over "VisualMaterials"
+    {
+    }
+}
+

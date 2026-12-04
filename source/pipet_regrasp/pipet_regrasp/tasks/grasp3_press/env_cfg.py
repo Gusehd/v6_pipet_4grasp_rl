@@ -1,0 +1,718 @@
+import os
+"""grasp3_press 설정 (PLAN 2–3 절): 환경의 구성 (시간·행동·관측·종료·랜덤화). 시간·계수는 모두 실험 변수 - 바꾸면 결과에 적는다.
+
+보상은 여기 없다 (2026-11-25): 설정 class 마다 `rewards = <설계>()` 한 줄로 rewards/ 의 설계 하나를 가리킨다 (rewards/__init__.py).
+한눈에 보기·비교: `python scripts/show_rewards.py`. hydra 로 바꿀 때는 `env.rewards.<이름>=<값>`."""
+from isaaclab.envs import DirectRLEnvCfg, ViewerCfg
+from isaaclab.sim import RigidBodyMaterialCfg, SimulationCfg
+from isaaclab.utils.configclass import configclass
+
+from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
+
+from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
+
+_DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
+_DECIMATION = int(round(LAB["physics_hz"] / SIM["control_hz"]))   # 정책 20 Hz -> 6
+
+
+# 카메라 뷰 (env 원점 기준 eye, lookat). 2026-11-20 사용자: 피펫 버튼과 손 동작이 잘 보이게.
+# 들어 올린 뒤 피펫 헤드 = (0.62, 0.11, 0.47), 거치대에 있을 때 = (0.65, 0.135, 0.32). 이젝터 패들은 (-0.83, -0.55, 0) 쪽으로 나와 있고
+# 손바닥은 헤드의 -y 쪽, 엄지는 패들의 +y 쪽에서 내려온다 (scripts/diag_thumb_paddle.py 로 확인).
+#   button: 패들 위쪽 비스듬히 - 패들 윗면과 엄지 끝이 내려오는 것 (기본)
+#   side  : 패들 옆 - 버튼이 눌리는 깊이
+#   wide  : 손·피펫·거치대 전체 (쥐고 드는 과정)
+VIEWS = {
+    "button": ((0.43, 0.20, 0.66), (0.615, 0.105, 0.455)),
+    "side": ((0.47, 0.37, 0.52), (0.615, 0.105, 0.455)),
+    "wide": ((0.25, 0.50, 0.62), (0.62, 0.10, 0.38)),
+}
+
+
+@configclass
+class Grasp3PressEnvCfg(DirectRLEnvCfg):
+    # ---------- 시간 (PLAN 2 절) ----------
+    # 내려오기 (2026-11-23 사용자): 손이 거치대에서 떨어진 위 (approach_dz_m) 에서 수직으로 내려와 approach 에 선 뒤 쥔다. 0 = 예전 (approach 에서 시작)
+    t_approach_s: float = 0.0
+    approach_dz_m: float = 0.28     # demo_1 home 이 approach 바로 위 28 cm (자세 같음, movel). cup 거치대면 기운 피펫 축 방향으로
+    approach_side_m: tuple = (-0.04, -0.015)  # 내려오는 동안 옆으로 떨어져 있는 거리 (피펫 좌표 x, y). -x = 손바닥 쪽 = 영상에서 오른쪽 (layout.approach_offset)
+    approach_side_frac: float = 0.35  # 내려오기 시간 중 마지막 이 비율은 옆으로 붙는 단계 (그 앞은 내려오는 단계)
+    approach_free: bool = False     # False = 내려오는 동안 정책 행동을 쓰지 않는다 (손 = ready 그대로; 2026-11-23 사용자: 접근 중에는 피펫에 닿지 않게)
+    grasp_axis_m: float = 0.0       # 쥐는 자리 (approach) 를 피펫 축 방향으로 옮김 [m]. 음수 = 손이 아래로 = 거치대를 그만큼 높인 것과 같다 (2026-11-23 사용자: 걸이가 검지에 걸쳐지게 약 1 cm)
+    lift_axis_m: float = 0.0        # cup 거치대: 들기 처음에 피펫 축 방향으로 이만큼 먼저 뽑는다 (0 = 바로 demo_1 lifting 으로 직선 + slerp)
+    lift_axis_frac: float = 0.0     # 들기 시간 중 축 방향 뽑기에 쓰는 비율
+    t_close_s: float = 1.5          # 손 닫기 (팔 approach 정지)
+    t_lift_s: float = 2.0           # 들기 (팔 approach -> lifting, demo_1 경로)
+    t_hold_s: float = 1.5           # 유지 (엄지를 누를 자세로)
+    # 딸깍 시험 구간 (정책 정지). configs/click.yaml 의 click_time_s (0.5) + hold_s (1.0) 보다 길게.
+    # 2026-11-20 사용자 성공 기준 (1 cm 깊이 1 초 유지) 으로 0.75 -> 1.75 (에피소드 5.75 -> 6.75 s, 정책 step 115 -> 135)
+    t_click_s: float = 1.75
+    # episode_length_s 는 __post_init__ 에서 위 합으로
+
+    decimation = _DECIMATION
+    episode_length_s = 6.75
+    action_space = 20
+    # 관측 (2026-11-19 asymmetric): actor 114 = 실기에서 아는 값 (손 관절각·각속도·목표·토크, 힘 센서 13 전체 접촉력, 진행도, 직전 행동)
+    # critic 145 = actor + 특권 정보 (힘 센서 피펫 접촉만, 피펫 위치·자세·속도, 버튼 변위, 엄지 끝->이젝터). 배포 때 critic 은 버린다.
+    # asym_obs = False 면 예전 (actor = critic = 132, direct_v6fr 재생용)
+    asym_obs: bool = True
+    # 촉각 센서 13 개를 actor 관측에 넣는 방식. None = configs/sim_lab.yaml tactile.obs (기본 binary: 접촉 여부 0/1, 2026-11-21 사용자).
+    # "force" = 접촉력 [N] x 0.1 (T3 까지). 예전 checkpoint 를 재생·평가할 때는 env.tactile_obs=force 를 붙인다
+    tactile_obs: str | None = None
+    # 촉각 지수 이동 평균의 시간 상수 [s]. None = configs/sim_lab.yaml tactile.ema_tau_s. 0 = 끔 (T15 까지의 checkpoint 재생·평가는 env.tactile_ema_s=0)
+    tactile_ema_s: float | None = None
+    observation_space = 114
+    # RMA / HORA (2026-11-20, pipet_regrasp/rl/rma.py): asym_obs 일 때 관측 묶음 priv (특권 15) 와 hist (관절 이력) 도 낸다
+    hist_len: int = 30              # 이력 길이 [정책 step] = 1.5 s. step 마다 [관절각 20, 목표 20] (HORA propHistoryLen 30)
+    state_space = 145
+
+    # 마찰은 configs/sim_lab.yaml (1.0). 기본 0.5 로는 demo 걸이 들기가 실패한다 (TODO L2 표)
+    sim: SimulationCfg = SimulationCfg(dt=_DT, render_interval=_DECIMATION,
+                                       physics_material=RigidBodyMaterialCfg(static_friction=LAB["friction"],
+                                                                             dynamic_friction=LAB["friction"]))
+    scene: PipetSensorSceneCfg = PipetSensorSceneCfg(num_envs=1024, env_spacing=SIM["env_spacing_m"], replicate_physics=True)
+    # 영상·화면 카메라: env 0 의 손·피펫 (--video 는 --num_envs 1 로: 이웃 env 로봇이 가림)
+    viewer: ViewerCfg = ViewerCfg(eye=VIEWS["button"][0], lookat=VIEWS["button"][1], origin_type="env", env_index=0,
+                                  resolution=(1280, 720))
+
+    # ---------- 행동 (PLAN 3 절) ----------
+    # 기본값 = 2026-11-18 direct_v6fr 학습 설정 (play/평가가 hydra 인자 없이도 같은 설정이 되도록. 예전엔 delta 로 재생돼 영상이 틀렸음)
+    action_mode: str = "residual"   # "delta": 목표 += a x delta_max  /  "residual": 목표 = 참조(t) + a x residual_max
+    delta_max_rad: float = 0.05
+    residual_max_rad: float = 0.3
+    # 행동 저역 통과 (2026-11-21, R6): 쓰는 행동 = ema x 새 행동 + (1 − ema) x 직전에 쓴 행동. 1.0 = 끔
+    action_ema: float = 1.0
+    # 참조 손 궤적 (residual 모드와 baseline): (시각 s, 손 자세 이름, {옵션}). 옵션: bend3 = 중지·약지·소지 J2–J4 추가 [deg],
+    # thumb = 엄지만 이 자세로. 키프레임 사이는 5 차 램프. baseline = residual 모드 + 행동 0.
+    # 2026-11-18 A 안 (사용자 결정): 걸이로 들고 손 안에서 옮기는 대신, 거치대에서 처음부터 골 자세 쪽으로 쥐고 든다.
+    # direct_goal = configs/hand_poses.yaml (scripts/search_direct_grasp.py 로 찾음). 팔은 1.5–3.5 s 에 든다.
+    # 예전 (demo_1 걸이 순서): ready -> grasp0 (1.5) -> grasp0 (3.5) -> grasp2+bend3 15 (4.0) -> +thumb rdy_push_tip (4.5)
+    reference: list = [
+        (0.0, "ready", {}),
+        (1.5, "direct_goal", {}),
+        (5.0, "direct_goal", {}),
+    ]
+    # 딸깍 구간 (마지막 t_click_s) 을 누가 움직이나 (2026-11-21 사용자 결정):
+    #   "script": 정책 정지, configs/click.yaml 대로 엄지 한 관절만 굽힘 (예전)
+    #   "policy": 정책이 계속 손 20 관절을 움직인다. 참조 = 스크립트 딸깍 x click_ref_scale, 보정 범위 = residual_max_click_rad.
+    #             성공 판정·밀림 기준 (딸깍 구간 시작 때의 손 안 자세)·엄지 전류 800 mA·엄지 8 N 제외는 같다. 진행도 = step / 135
+    # 근거: 패들 7 가지 x 엄지 자세 2048 가지 탐색에서 스크립트 딸깍은 10 mm 1 초 성공 0 (configs/sim_lab.yaml pipette_variants 주석)
+    # 정책이 움직이는 손가락 (2026-11-21 사용자, O 계열): "all" = 20 관절 / "three" = 중지·약지·소지 12 관절만.
+    # "three" 면 엄지·검지 (행동 0–7) 는 행동을 무시하고 참조 (티칭 동작) 그대로 간다. 행동 차원은 20 그대로 (앞 8 개는 버림)
+    policy_fingers: str = "all"
+    click_mode: str = "script"
+    click_ref_scale: float = 1.0
+    relax_deg: float = 1.5          # 참조 키프레임 "relax" 가 네 손가락을 푸는 각도 (demo 손 deg, motion_sequence_core.py RELAX_DEG)
+    click_ref_thumb: str | None = None   # 손 자세 이름: 딸깍 참조가 J3 램프 대신 엄지 4 관절을 이 자세로 옮긴다 (click_mode "policy" 만, R9)
+    residual_max_click_rad: float = 0.5
+    # 전류 상한을 쓸지 (2026-11-21 사용자: 학습이 안 되면 전류 상한을 빼고 학습). False 면 손 목표를 그대로 서보에 보낸다
+    # -> 토크는 서보 강성 2.32 N·m/rad x 각도 차이, 토크 한계 0.92 N·m 에서만 잘린다. hand_current_ma·dr_current·딸깍 엄지 800 mA 는 효과 없음
+    use_current_limit: bool = True
+    hand_current_ma: float = 300.0  # 손 전류 상한 (upstream baseline_current_ma). 딸깍 때 엄지만 click.yaml thumb_current_ma
+
+    # ---------- 보상 ----------
+    # 설계 하나를 가리킨다 (rewards/press5.py, hold3.py). 값을 여기서 덮어쓰지 않는다 — 다른 보상이 필요하면 rewards/ 에 설계를 새로 만든다
+    rewards: RewardsCfg = R1Rewards()
+    tau_ref_nm: float = 0.34        # 토크 눈금 = 300 mA 상당 (upstream configs/sim.yaml 주석). 관측의 토크와 발열 보상이 같이 쓴다
+
+    # GPU 접촉 patch 버퍼. 손가락 자기 충돌 + convex decomposition 이면 기본 (163840) 이 4096 env 에서 넘쳐 접촉이 빠진다
+    # ("Patch buffer overflow ... at least 204800", 2026-11-18). env.__init__ 에서 PhysxCfg 로 넣는다
+    # (isaaclab_physx 를 설정 모듈이나 __post_init__ 에서 import 하면 Kit 시작 전이라 멈추거나 죽는다)
+    gpu_max_rigid_patch_count: int = 2**20
+
+    # 웹 3D 보기 (viser, 2026-11-19): 영상 녹화 없이 브라우저에서 바로 본다. play.py ... env.viser=true
+    # 이 PC 안에서만 열린다 (127.0.0.1). 원격: ssh -L 8080:localhost:8080 후 http://localhost:8080
+    viser: bool = False
+    viser_port: int = 8080
+    viser_max_envs: int = 16
+
+    # ---------- 도메인 랜덤화 (2026-11-19, ROADMAP 7 단계). 기본은 모두 끔 ----------
+    # 피펫·거치대는 고정 물체라 못 옮긴다 -> 로봇 받침을 반대로 옮겨 '손 기준 피펫 위치' 를 바꾼다 (팔 경로는 관절 공간이라 로봇 전체가 강체로 같이 움직임)
+    dr_pos_xy_m: float = 0.0        # 로봇 받침 x, y ± [m] (= 피펫이 손 기준으로 반대로 어긋남)
+    dr_pos_z_m: float = 0.0         # 높이 ±
+    dr_yaw_deg: float = 0.0         # 피펫 축 (세로) 둘레 회전 ± — 이젝터 패들이 엄지를 보는 방향이 바뀜
+    dr_btn_k: tuple = (1.0, 1.0)    # 이젝터 스프링 강성 배율 (log 균등) — 누르는 힘 상·중·하
+    dr_hand_kp: tuple = (1.0, 1.0)  # 손 서보 강성 배율 (log 균등)
+    dr_current: tuple = (1.0, 1.0)  # 손 전류 상한 배율
+    dr_obs_noise: float = 0.0       # actor 관측의 관절각·속도·토크에 더하는 가우스 잡음 std (정규화된 관측 단위)
+    dr_obs_delay: int = 0           # actor 관측의 센서 값 (관절각·속도·토크·촉각) 지연 0..n 정책 step (env 마다 reset 때 뽑음)
+    dr_obs_delay_fixed: bool = False  # True 면 모든 env 가 정확히 dr_obs_delay step 늦다 (평가용, 2026-11-30 1차조언 2.4: 0..n 무작위면 n=1 평가에서 절반만 늦음)
+    # 촉각 랜덤화 (2026-11-29 밤: 실기 쥐기 압력 상승 +9–45 hPa < sim 문턱 41 hPa 환산 -> 실기 촉각은 대부분 0). actor (와 그 안의 π3) 의 0/1 촉각만
+    dr_tact_scale: tuple | None = None   # (lo, hi): env·채널마다 문턱 x 배율 (log 균등). 평가에서 고정 배율은 (x, x)
+    dr_tact_drop: float = 0.0            # env·채널마다 이 확률로 그 에피소드 내내 0 (끊김). 1.0 = 촉각 전부 0
+
+    # ---------- 종료 (PLAN 2 절) ----------
+    min_lift_m: float = 0.10        # 들기 끝난 뒤 피펫 높이가 시작보다 이만큼 안 올라가 있으면 실패 (낙하)
+    max_tilt_deg: float = 60.0      # 들기 끝난 뒤 기울기
+    max_finger_force_n: float = 8.0 # 손가락 접촉력이 이 값을 max_force_s 넘게 계속 넘으면 실패
+    max_force_s: float = 0.5
+
+    # ---------- 2026-11-24: 촉각 센서 배치, 빨리 감기, 성공 즉시 종료 (기본은 예전 그대로) ----------
+    tactile_layout: str = "s13"     # "s13": 손가락 마디 패드 2 개씩 + 손바닥 3 (T17 까지) / "p18": 실기 채널 순서 18 개 (손끝 패드 포함, scene_cfg.TACTILE18)
+    warp_max: int = 0               # > 0 이면 행동이 21 개: 21 번째 = 빨리 감기 (들기 뒤 ~ 딸깍 전, 한 step 에 최대 warp_max step 을 더 넘김)
+    success_ends: bool = False      # 성공 판정이 나면 에피소드를 바로 끝낸다
+    policy_from_lift: bool = False  # True 면 정책은 들기가 끝난 뒤부터 움직인다 (접근·쥐기·들기는 기준 동작 그대로)
+    # 넘겨 밀기 (키프레임 옵션 push_deg) 의 규칙 값 = motion_sequence_full.V6Hand.wait_arrive 기본값: 도착 허용 3°, 멈춤 판정 0.3° / 0.3 초, 한 번에 1.5°
+    # 마찰을 부위별로 (2026-11-24 사용자: 센서 패드는 고무라 다른 link 보다 마찰이 높다). None = 전역 값 (configs/sim_lab.yaml friction, 지금 1.0) 그대로.
+    # PhysX 는 두 물체의 마찰 계수를 평균한다 -> 패드-피펫 = (friction_pad + friction_pipette) / 2
+    friction_pad: float | None = None       # 촉각 패드 18 개 (scene_cfg.TACTILE18: 손끝 Link05, 마디 패드 S01-S10, 손바닥 패드 3)
+    friction_link: float | None = None      # 손의 나머지 link (플라스틱·금속)
+    friction_pipette: float | None = None   # 피펫 (본체·버튼·캡)
+    relax_thumb_actual: bool = False   # relax 때 엄지 목표 = 그 순간의 실제 자세 (실기 relax_fingers 와 같다). False = 참조 자세 그대로 (R10·R11)
+    click_ref_all: bool = False        # 딸깍 참조를 엄지만이 아니라 20 관절 모두 click_ref_thumb 자세로 (실기 push_tip)
+    push_tol_deg: float = 3.0
+    push_move_deg: float = 0.3
+    push_stall_steps: int = 6
+    push_step_deg: float = 1.5
+    # ---------- 2026-11-25: 3지만 학습하는 계열 (O2) 용 옵션 (기본은 예전 그대로) ----------
+    act_ti_only: bool = False       # True 면 행동이 8 개 = 엄지·검지 8 관절뿐 (H2, 2026-11-27: 3지는 고정 π3 가 env 안에서 움직인다). 관측의 직전 행동도 8 개
+    succ_depth_only: bool = False   # True 면 성공 = 이젝터 pressed_m 이상을 hold_s 동안 (밀림·3지 접촉 조건 없음. H2: 6DoF 유지는 π3 와 작은 보상 항이 맡는다)
+    act_three_only: bool = False    # True 면 행동이 12 개 = 중지·약지·소지 12 관절뿐 (policy_fingers "three" 와 같이 쓴다). 관측의 직전 행동도 12 개
+    # ---------- 2026-11-26: 손 안 6DoF 정답값 (H 계열). None = 안 씀 ----------
+    pose_target_p: tuple | None = None   # 손바닥 (rh_Palm) 기준 피펫 root 위치 [m]
+    pose_target_q: tuple | None = None   # 같은 좌표의 피펫 자세 (x, y, z, w)
+    pose_tol_mm: float = 5.0        # 유효 범위 (지표 pose_in_range): 위치 오차 < tol 이고 자세 오차 < tol_deg
+    pose_tol_deg: float = 5.0
+    pose_from_s: float = 0.0        # 오차를 보상·지표에 넣기 시작하는 시각 (쥐기 시작 기준, reference 의 시각과 같은 눈금)
+    # 엄지·검지 동작 다양화 (H1HoldVar, 2026-11-27 사용자: 누르기 모션이 늘 같으니 여러 가지로 바꿔 외란을 다양하게). pose 구간 (pose_from_s 뒤) 에만, env 마다 reset 때 뽑음
+    ti_var: bool = False
+    ti_var_frac: float = 0.8        # 다양화를 쓰는 env 비율 (나머지는 원래 모션 그대로)
+    ti_jitter_deg: float = 12.0     # 엄지·검지 8 관절 목표에 더하는 고정 오프셋 ± [deg] (0.5 초에 걸쳐 들어감) -> 누르는 자세·방향이 바뀜
+    ti_speed: tuple = (0.6, 1.5)    # 누르기 (딸깍 참조 램프) 속도 배율
+    ti_wiggle_deg: float = 8.0      # 기다리는 동안 엄지·검지가 꼼지락: 관절마다 진폭 0..이 값 [deg] 의 사인
+    ti_wiggle_hz: tuple = (0.5, 2.0)
+    pipette_shapes: int = 0         # > 0 이면 형상이 다른 피펫 real_s0 … 를 env 마다 돌아가며 놓는다 (env i -> 변형 i % n). scene 복제를 못 쓴다 (replicate_physics False)
+
+    def __post_init__(self):
+        n_tact = 18 if self.tactile_layout == "p18" else 13
+        n_warp = 1 if self.warp_max > 0 else 0
+        n_a = 8 if self.act_ti_only else (12 if self.act_three_only else 20)
+        self.action_space = n_a + n_warp
+        self.observation_space = 81 + n_a + n_tact + n_warp              # 관절각·속도·목표·토크 80 + 촉각 + 진행도 1 + 직전 행동 20 (3지만이면 12) (+ 직전 빨리 감기)
+        self.state_space = self.observation_space + n_tact + 18          # critic = actor + 특권 (센서별 피펫 접촉력 + 피펫 상태 18)
+        if not self.asym_obs:
+            self.observation_space, self.state_space = 132, 0
+        if self.pipette_shapes > 0:                                      # 형상 랜덤화 (2026-11-24 사용자): 변형 USD 여러 개를 env 마다 다르게
+            import isaaclab.sim as sim_utils
+            from pipet_regrasp.scene_cfg import USD_DIR
+            names = ["pipette_real_s%d" % i for i in range(self.pipette_shapes)]
+            sp = self.scene.pipette.spawn
+            self.scene.pipette.spawn = sim_utils.MultiUsdFileCfg(
+                usd_path=[os.path.join(USD_DIR, n, n, n + ".usda") for n in names], random_choice=False,
+                activate_contact_sensors=sp.activate_contact_sensors, articulation_props=sp.articulation_props, collision_props=sp.collision_props)
+            self.scene.replicate_physics = False
+        self.episode_length_s = self.t_approach_s + self.t_close_s + self.t_lift_s + self.t_hold_s + self.t_click_s
+
+
+@configclass
+class Grasp3PressR2EnvCfg(Grasp3PressEnvCfg):
+    """R2 (2026-11-20 MDP 검토, 사용자 결정). task `Pipet-Grasp3Press-R2-Direct-v0`.
+    구성 (환경·관측·행동·성공 판정) 은 기본과 같고 보상만 다르다 -> rewards/press5.py R2Rewards."""
+    rewards: RewardsCfg = R2Rewards()
+
+
+@configclass
+class Grasp3PressR2PolicyClickEnvCfg(Grasp3PressR2EnvCfg):
+    """R2 보상 + 딸깍 구간도 정책이 움직임 (2026-11-21 사용자 결정). task `Pipet-Grasp3Press-R2-PolicyClick-Direct-v0`.
+    관측·행동 차원은 같다. 정책 step 100 -> 135, 딸깍 구간의 보정 범위 0.5 rad."""
+    click_mode: str = "policy"
+
+
+@configclass
+class Grasp3PressR3EnvCfg(Grasp3PressR2PolicyClickEnvCfg):
+    """R3 (2026-11-21 사용자 결정). task `Pipet-Grasp3Press-R3-Direct-v0`. 구성은 R2-PolicyClick 에서 전류 상한만 뺀다
+    (2026-11-21 사용자: '이번에 전류 한계는 빼고 진행'. 토크는 0.92 N·m 한계에서만 잘린다). 보상 -> rewards/press5.py R3Rewards."""
+    rewards: RewardsCfg = R3Rewards()
+    use_current_limit: bool = False
+
+
+@configclass
+class Grasp3PressR4EnvCfg(Grasp3PressR3EnvCfg):
+    """R4 (2026-11-21). task `Pipet-Grasp3Press-R4-Direct-v0`. 구성은 R3 와 같다. 보상 (미리 누르면 벌점) -> rewards/press5.py R4Rewards."""
+    rewards: RewardsCfg = R4Rewards()
+
+
+@configclass
+class Grasp3PressR5EnvCfg(Grasp3PressR4EnvCfg):
+    """R5 (2026-11-21). task `Pipet-Grasp3Press-R5-Direct-v0`. 구성은 R4 와 같다. 보상 (누르는 동안 버티기) -> rewards/press5.py R5Rewards."""
+    rewards: RewardsCfg = R5Rewards()
+
+
+@configclass
+class Grasp3PressR6EnvCfg(Grasp3PressR5EnvCfg):
+    """R6 (2026-11-21 사용자: 영상의 손 떨림이 심함, 전류 상한 되돌리기). task `Pipet-Grasp3Press-R6-Direct-v0`. R5 에서 바뀐 구성:
+      1. 행동 저역 통과 0.5: 손 목표가 한 step 에 반만 따라간다 (20 Hz 에서 시상수 약 0.07 초)
+      2. 전류 상한 켬 (T9 와 같음)
+    보상 (행동 변화율 벌점) -> rewards/press5.py R6Rewards. 지표: task/action_rate (행동 변화율), task/joint_speed (손 관절 속도 크기)"""
+    rewards: RewardsCfg = R6Rewards()
+    action_ema: float = 0.5
+    use_current_limit: bool = True
+
+
+@configclass
+class Grasp3PressR7EnvCfg(Grasp3PressR6EnvCfg):
+    """R7 (2026-11-22 사용자: T11 에서 더 부드럽게). task `Pipet-Grasp3Press-R7-Direct-v0`. R6 에서 바뀐 구성: 행동 저역 통과 0.3 (T11 의 값).
+    보상 (떨림 전용 벌점) -> rewards/press5.py R7Rewards. 지표: task/action_acc"""
+    rewards: RewardsCfg = R7Rewards()
+    action_ema: float = 0.3
+
+
+@configclass
+class Grasp3PressR8EnvCfg(Grasp3PressR7EnvCfg):
+    """R7 + 위에서 내려와 접근 (2026-11-23 사용자: 손은 거치대에서 떨어진 곳에서 시작해 위에서 아래로 접근한 뒤 쥔다, rule-based 와 같게).
+    task `Pipet-Grasp3Press-R8-Direct-v0`. 거치대는 configs/sim_lab.yaml holder_model: cup (피펫 10° 기울기) 과 함께 쓴다.
+    에피소드 8.75 초 = 175 step: 내려오기 2.0 (옆으로 떨어져 내려옴 1.3 + 옆으로 붙음 0.7) / 닫기 1.5 / 들기 2.0 / 유지 1.5 / 딸깍 1.75. 보상은 R7 그대로."""
+    t_approach_s: float = 2.0
+
+
+@configclass
+class Grasp3PressR9EnvCfg(Grasp3PressR8EnvCfg):
+    """R8 + 단계를 나눈 쥐기 (2026-11-23 사용자). task `Pipet-Grasp3Press-R9-Direct-v0`, 거치대 holder_model: back (뒷면 지지, 헤드만 열림).
+    거치대가 피펫 뒷면을 다 받치고 있어 처음에는 엄지·검지로만 잡을 수 있다. 엄지의 역할이 바뀌는 것이 핵심:
+      1. 내려오기 2.0 s (손 ready, 정책 행동 0)
+      2. 걸어 쥐기 1.5 s: demo_1 grasp0 — 검지가 걸이 밑으로, 엄지는 위에서 받침, 중지·약지·소지는 벌려 거치대를 비킴
+      3. 들기 2.0 s: grasp0 그대로 거치대에서 뽑아 올림
+      4. 감싸 쥐기 1.0 s: direct_goal 의 3지 (손끝을 더 만 자세) - 10° — 지지가 3지로 넘어감. 엄지는 아직 받침 (grasp0)
+         (키운 피펫 big 기준. grasp2 + 3지 -12° 보다 손 안 퍼짐이 작다: 축 방향 2.3°, 걸이 방향 7.8°. 0° 는 힘 초과로 절반이 끝남)
+      5. 엄지 떼기 0.6 s (엄지 = ready) -> 누를 자리로 0.8 s (direct_goal 의 엄지)
+      6. 유지 0.6 s, 그다음 딸깍 1.75 s
+    에피소드 10.25 초 = 205 step. 기준 동작은 실물 demo_1 순서 (grasp0 -> lifting -> grasp1/2 -> ... -> rdy_push_tip -> push_tip) 를 줄인 것.
+    **미해결 (2026-11-23)**: 기준 동작의 누르기는 0 mm. 걸이에 걸어 든 피펫은 손 안에서 머리가 손바닥 쪽으로 약 30° 쓰러져 있어
+    (누르기가 되던 직접 쥐기 대비, 손바닥 좌표 quat xyzw (-0.74, -0.22, -0.63, -0.03) vs (-0.61, -0.03, -0.77, -0.05)) 엄지 끝이 패들에서 약 80 mm 떨어지고,
+    엄지가 헤드를 지나지 않고는 패들 윗면에 닿지 못한다. 3지 굽힘을 바꿔도 이 각도는 안 바뀐다. demo_1 은 이 사이에 재파지 (index_out … grasp4) 가 있다.
+    보상은 R7 그대로."""
+    t_hold_s: float = 3.0
+    reference: list = [
+        (0.0, "ready", {}),
+        (1.5, "grasp0", {}),
+        (3.5, "grasp0", {}),
+        (4.5, "direct_goal", {"bend3": -10.0, "thumb": "grasp0"}),          # 3지 감싸기 (손끝을 말아 그립 아래를 손바닥으로 당김), 엄지는 아직 받침
+        (5.1, "direct_goal", {"bend3": -10.0, "thumb": "ready"}),           # 엄지 떼기
+        (5.9, "direct_goal", {"bend3": -10.0, "thumb": "direct_goal"}),     # 엄지를 누를 자리로
+        (6.5, "direct_goal", {"bend3": -10.0, "thumb": "direct_goal"}),
+    ]
+
+
+@configclass
+class Grasp3PressR10EnvCfg(Grasp3PressR9EnvCfg):
+    """기준 동작 = 실물 규칙 기반 동작 그대로 (2026-11-23 사용자가 준 motion_sequence_core.py: demo_1 에서 버튼을 누르는 데 필요한 동작만 남긴 것.
+    팔이 다가가는 높이·위치는 그대로 쓰고 손동작만 학습한다. 실물에서 거의 90 % 성공). task `Pipet-Grasp3Press-R10-Direct-v0`.
+    손 자세마다 ms 동안 5 차 곡선으로 움직이고 0.2 초 정착 (실물과 같다). 시각은 쥐기 시작부터 [s]:
+      1. 집기          grasp0 1.5 (검지 갈고리) -> 팔 lifting 2.0 -> grasp1 0.5 -> grasp2 0.5 (3 지 파지)
+      2. 손 안 올리기   index_out 1.5 -> index_out2 0.5 -> pick 1.5 -> up 1.5 (검지 800 mA 로 피펫을 밀어 올림, 1.2 초 유지) -> grasp3 1.5 -> grasp4 1.5
+      3. 고쳐 잡기      rdy_tip_insert 1.5 (400 mA) -> relax 1.0 (네 손가락을 실제 자세에서 1.5° 풂, 300 mA) -> rdy_tip_insert 1.0 (400 mA)
+                       (실기 기록: 이 '풀었다 다시 쥐기' 가 없으면 엄지가 버튼을 빗나간다)
+      4. 옆으로        팔 lifting -> press (y -50 mm): sim 에서는 뺐다 (손목 방향이 같고 누르기와 무관), 그 시간 0.5 초만 기다린다
+      5. 누르기        rdy_push_tip 1.0 -> 딸깍 = push_tip 0.5 (엄지 800 mA, 엄지 J2 30° -> 90°)
+    실물과 다른 점: wait_arrive 의 push_deg (멈춘 관절 목표를 15° 더 넘겨 밂) 없음, 팔 속도는 추정.
+    에피소드 2.0 + 1.7 + 2.0 + 17.7 + 1.75 = 25.15 초 = 503 step."""
+    t_close_s: float = 1.7
+    t_hold_s: float = 17.7
+    click_ref_thumb: str | None = "push_tip"
+    approach_side_m: tuple = (0.0, 0.0)    # 실물: home -> approach 는 28 cm 수직 하강 (옆으로 비키지 않는다)
+    reference: list = [
+        (0.0, "ready", {}),
+        (1.5, "grasp0", {}), (3.7, "grasp0", {}),
+        (4.2, "grasp1", {}), (4.4, "grasp1", {}),
+        (4.9, "grasp2", {}), (5.1, "grasp2", {}),
+        (6.6, "index_out", {}), (6.8, "index_out", {}),
+        (7.3, "index_out2", {}), (7.5, "index_out2", {}),
+        (9.0, "pick", {}), (9.2, "pick", {}),
+        (10.7, "up", {"index_cur": 800.0}), (12.1, "up", {"index_cur": 800.0}),
+        (13.6, "grasp3", {}), (13.8, "grasp3", {}),
+        (15.3, "grasp4", {}), (15.5, "grasp4", {}),
+        (17.0, "rdy_tip_insert", {"cur": 400.0}), (17.2, "rdy_tip_insert", {"cur": 400.0}),
+        (18.2, "relax", {}),
+        (19.2, "rdy_tip_insert", {"cur": 400.0}), (19.9, "rdy_tip_insert", {"cur": 400.0}),
+        (20.9, "rdy_push_tip", {}), (21.4, "rdy_push_tip", {}),
+    ]
+
+
+@configclass
+class Grasp3PressR11EnvCfg(Grasp3PressR10EnvCfg):
+    """R10 (실물 기준 모션) + 2026-11-24 사용자 요청 세 가지. task `Pipet-Grasp3Press-R11-Direct-v0`.
+      1. 촉각 18 개 (실기와 같다: 손가락마다 손끝 P1 + 마디 P2·P3, 손바닥 3) -> 관측 120 = 80 + 촉각 18 + 진행도 1 + 직전 행동 20 + 직전 빨리 감기 1
+      2. 빨리 감기: 행동 21 번째로 기준 동작의 시각을 한 step 에 최대 warp_max step 더 넘긴다 (들기가 끝난 뒤 ~ 딸깍 전).
+         기준 동작의 중간 절차 (손 안 올리기·고쳐 잡기) 를 정책이 필요한 만큼만 거치고 누르기로 갈 수 있다. 행동 0 = 기준 동작 그대로 (25 초)
+      3. 성공 판정이 나면 바로 끝 (+ 보상의 빠른 성공 덤) -> 빨리 누를수록 이득 (감가율로도 이른 성공이 유리하다)
+    종료 값 (힘·기울기 한계) 은 T17 에서 쓴 것. 보상 -> rewards/press5.py R11Rewards (R12·R13·R14 도 같은 설계)."""
+    rewards: RewardsCfg = R11Rewards()
+    tactile_layout: str = "p18"
+    warp_max: int = 4
+    success_ends: bool = True
+    max_finger_force_n: float = 25.0     # 기준 동작의 엄지가 11-14 N (assumed)
+    max_tilt_deg: float = 75.0           # 누를 때 피펫이 약 45-60° 눕는다
+
+
+@configclass
+class Grasp3PressR12EnvCfg(Grasp3PressR11EnvCfg):
+    """R11 + 정책은 들어 올린 뒤부터 (2026-11-24 사용자: 계속 안 되면 피펫으로 접근하는 것은 규칙 기반으로 하고, 들어 올린 뒤 버튼 누르기까지만 학습).
+    task `Pipet-Grasp3Press-R12-Direct-v0`. 내려오기·쥐기 (grasp0)·들기는 기준 동작 그대로 (새 피펫 위치에서 들기 256 / 256), 정책 행동·진행도는 들기 끝 (정책 step 114) 부터.
+    탐색 잡음이 쥐기·들기를 흔들지 않으므로 학습 처음부터 손 안 조작과 누르기만 배운다. 대신 쥐는 방법은 정책이 못 바꾼다."""
+    policy_from_lift: bool = True
+
+
+@configclass
+class Grasp3PressR13EnvCfg(Grasp3PressR11EnvCfg):
+    """R11 + 피펫 형상 랜덤화 (2026-11-24 사용자: 피펫 헤드 형상과 버튼 크기 (길이·폭) 를 다양하게 해서 학습). task `Pipet-Grasp3Press-R13-Direct-v0`.
+    scripts/build_pipette_real.py --shapes 8 이 만든 변형 real_s0 … real_s7 (0 번 = 기준 모양) 을 env 마다 돌아가며 놓는다:
+    헤드 폭 45 ± 3 mm, 앞으로 뻗은 길이 ± 3.5 mm, 아랫면·윗면 높이 ± 1.5 mm, 캡 길이 31.6 ± 3 mm, 캡 폭 20 ± 2 mm (범위는 assumed). 걸이·그립·노즐은 그대로.
+    관측·행동은 R11 과 같아 T19 teacher 에서 이어받을 수 있다. 엄지 -> 누르는 점 (특권 관측·거리 보상) 은 env 마다의 캡 길이로 계산한다."""
+    pipette_shapes: int = 8
+
+
+@configclass
+class Grasp3PressR14EnvCfg(Grasp3PressR11EnvCfg):
+    """R11 + 기준 동작을 실기 스크립트의 실제 실행에 맞춤 (2026-11-24). task `Pipet-Grasp3Press-R14-Direct-v0`.
+    실기에서 내 기준 동작 (--zero-action, R11 시각표) 은 두 번 모두 엄지가 캡이 아니라 헤드 앞 (화면) 에 놓였다 (엄지 J2 38° 에서 막힘). 같은 날 같은 세팅에서
+    원래 motion_sequence_core.py 는 62° 에서 누른다 (run_20261124_155600). 두 기록을 겹치면 (scripts/compare_real_logs.py) pick 까지 관절각이 같고,
+    `up` 뒤부터 달라진다 (grasp3 에서 엄지 J2 5°, rdy_tip_insert 부터 검지 J0 7-9°; 압력도 성공 실행은 약지 P2·검지 P3, 내 실행은 엄지 P1). 내 기준 동작에 없던 것:
+      1. `up` 뒤 hand.wait_arrive(push_deg=15) + 1 초 대기: 실기에서 약 4 초 동안 검지 J0 36.2 -> 37.7°, 엄지 J0 70.0 -> 67.8° 로 더 간다. 내 것은 up 을 1.4 초만 유지
+      2. 들기 시간: 실기 팔은 20 cm 를 2.5 초에 든다. 내 시각표는 2.0 초로 잡아 팔이 아직 올라가는 중에 grasp1 을 시작했다
+      3. relax 때 엄지 목표 = 실제 자세 (스크립트의 relax_fingers: 엄지가 밀던 힘이 풀린다). R10·R11 은 엄지를 참조 자세에 둬서 계속 밀었다
+      4. 누르기 자세 push_tip 을 20 관절 모두에 (약지·소지 J3 +10°)
+    자세마다의 시간은 R11 과 같다 (실기 기록과 일치: 5 차 곡선 ms + 정착 0.2 초). 시각 [s] 은 쥐기 시작부터, 실기 기록 (grasp0 시작 = 0) 과 0.05 초 안으로 같다.
+    남은 차이: 팔 press 이동 (옆으로 50 mm, 그 시간 1.3 초만 기다림), push_tip 의 엄지 J2·J3 목표가 sim 관절 한계 (81°, 80°) 로 잘림 (실기 스크립트는 90°).
+    에피소드 기준 2.0 + 1.7 + 2.5 + 22.0 + 1.75 = 29.95 초 = 599 step (빨리 감기로 줄일 수 있다)."""
+    t_lift_s: float = 2.5
+    t_hold_s: float = 22.0
+    relax_thumb_actual: bool = True
+    click_ref_all: bool = True
+    reference: list = [
+        (0.0, "ready", {}),
+        (1.5, "grasp0", {}), (4.2, "grasp0", {}),                         # 들기 1.7 - 4.2
+        (4.7, "grasp1", {}), (4.9, "grasp1", {}),
+        (5.4, "grasp2", {}), (5.6, "grasp2", {}),
+        (7.1, "index_out", {}), (7.3, "index_out", {}),
+        (7.8, "index_out2", {}), (8.0, "index_out2", {}),
+        (9.5, "pick", {}), (9.7, "pick", {}),
+        (11.2, "up", {"index_cur": 800.0, "push_deg": 15.0}), (16.2, "up", {"index_cur": 800.0}),   # 넘겨 밀기 4 초 + 대기 1 초 (실기 11.24 - 16.20)
+        (17.7, "grasp3", {}), (17.9, "grasp3", {}),
+        (19.4, "grasp4", {}), (19.6, "grasp4", {}),
+        (21.1, "rdy_tip_insert", {"cur": 400.0}), (21.3, "rdy_tip_insert", {"cur": 400.0}),
+        (22.3, "relax", {}),
+        (23.5, "rdy_tip_insert", {"cur": 400.0}), (25.0, "rdy_tip_insert", {"cur": 400.0}),     # 23.7 - 25.0 = 팔 press 이동 시간
+        (26.0, "rdy_push_tip", {}), (26.2, "rdy_push_tip", {}),
+    ]
+
+
+@configclass
+class Grasp3PressO2EnvCfg(Grasp3PressR14EnvCfg):
+    """3지만 학습 (2026-11-25 사용자: 엄지와 검지는 규칙 기반 동작 그대로, 중지·약지·소지만 학습해서 피펫을 잘 잡고 있게 —
+    엄지·검지의 동작을 잘 받쳐 주고 전력 효율적으로). task `Pipet-Grasp3Press-O2-Direct-v0`. 5 지를 모두 학습하는 R11·R14 와 따로 둔다 (O 계열, O1 = R7 + policy_fingers=three).
+    기준 동작 = R14 (실기 motion_sequence_core.py 의 실제 실행에 맞춘 시각표·넘겨 밀기·relax·push_tip). R14 와 다른 구성:
+      1. 행동 12 개 = 중지·약지·소지 12 관절의 보정 (± 0.3 rad, 딸깍 구간도 0.3). 엄지·검지 8 관절은 참조 (규칙 기반) 그대로 — 전류 상한 (검지 800 mA 밀어 올리기 등) 도 그대로
+      2. 정책은 들기가 끝난 뒤부터 (policy_from_lift): 내려오기·걸어 쥐기 (grasp0)·들기 동안은 3지도 규칙 기반 (거치대를 비켜 벌린 자세) 그대로
+      3. 빨리 감기 없음 (warp_max 0): 엄지·검지 동작의 시각표를 바꾸지 않는다. 에피소드는 기준 29.95 초 = 599 step (성공하면 바로 끝)
+      4. 관측 111 = 관절각·속도·목표·토크 80 (20 관절 모두 — 엄지·검지가 무엇을 하는지 봐야 받쳐 줄 수 있다) + 촉각 18 + 진행도 1 + 직전 행동 12. critic 147
+    성공 판정·종료 조건은 R14 와 같다. 보상 -> rewards/hold3.py O2Rewards (발열, 손 안 흔들림, 엄지 거리는 누르기 직전부터).
+    지표: task/torque_sum_three_nms (3지 토크 합), task/torque_sum_ti_nms (엄지·검지), task/inhand_spin (들기 뒤 손 안 피펫 각속도 평균)."""
+    rewards: RewardsCfg = O2Rewards()
+    policy_fingers: str = "three"
+    act_three_only: bool = True
+    policy_from_lift: bool = True
+    warp_max: int = 0
+    residual_max_click_rad: float = 0.3
+
+
+
+# H 계열 정답 6DoF (2026-11-26, scripts/h1_target.py): S_O2_three 1024 평가에서 성공한 에피소드가 '누른 순간' 의 손바닥 기준 피펫 자세.
+# 위치 = 중앙, 자세 = 평균. 유효 범위 = 그 분포의 p90 반경. 엄지·검지 누르기 모션은 늘 같으므로 이 자세면 규칙 기반 엄지가 누른다
+# 결과 (2026-11-26 18:30, 성공 633 / 1024, 누른 순간 = 딸깍 시작 + 0.25 s): 성공 분포의 정답 대비 퍼짐 중앙 1.8 mm / 1.7°, p90 3.3 mm / 3.5°.
+# 그 전 단계의 S_O2_three 자세는 정답에서 멀다: 들기 끝 39 mm / 30°, 손 안 조작 중 27-80 mm, rdy_tip_insert 19-24 mm / 25-33°, 딸깍 시작 4.5 mm / 3.1°
+H1_TARGET_P: tuple = (-0.1477, -0.0388, 0.0022)
+H1_TARGET_Q: tuple = (0.4436, -0.0015, 0.8903, 0.1031)
+H1_TOL_MM: float = 3.3
+H1_TOL_DEG: float = 3.5
+
+
+@configclass
+class Grasp3PressH1HoldEnvCfg(Grasp3PressO2EnvCfg):
+    """H1-hold (2026-11-26 사용자 1 차 목표: 엄지·검지가 무슨 일을 해도 손 안 피펫 6DoF 를 정해진 정답값에 붙잡아 두는 3지 정책).
+    task `Pipet-Grasp3Press-H1Hold-Direct-v0`. 대비책 변형 = '정답에서 버티기': 순서는 O2 (= R14 기준 동작) 그대로라 고쳐 잡기 (rdy_tip_insert) 까지는
+    규칙 기반 손 안 조작이 피펫을 옮기고, 그 뒤 (relax -> 엄지·검지 누르기 준비 -> 누르기) 동안 3지가 정답 자세에 붙잡는다.
+    행동·관측은 O2 와 같다 (행동 12, 관측 111). 보상 -> rewards/hold3.py H1Rewards (6DoF 오차만). 성공 즉시 종료 끔 (끝나면 유지 보상이 끊김)."""
+    rewards: RewardsCfg = H1Rewards()
+    success_ends: bool = False
+    pose_target_p: tuple | None = H1_TARGET_P
+    pose_target_q: tuple | None = H1_TARGET_Q
+    pose_tol_mm: float = H1_TOL_MM
+    pose_tol_deg: float = H1_TOL_DEG
+    pose_from_s: float = 26.2       # R14 의 엄지·검지가 누르기 준비 자세 (rdy_push_tip) 에 도착한 뒤
+    t_hold_s: float = 24.0          # R14 22.0 + 기다림 2.0 초: 누르기 준비 자세로 2 초 기다린 뒤 누른다 (그동안·누르는 동안 3지가 정답 자세에 붙잡음)
+    # 순서는 R14 그대로 (첫 시도로 3지를 먼저 쥐는 자세로 옮기고 엄지·검지를 나중에 떼게 바꿨더니 O2 teacher 가 정답에서 42 mm 였다.
+    # R14 그대로면 S_O2_three 가 딸깍 시작 때 4.5 mm / 3.1° 까지 온다) + 마지막 자세에서 2 초 기다림. 에피소드 31.95 초 = 639 step
+    reference: list = Grasp3PressR14EnvCfg().reference + [(28.2, "rdy_push_tip", {})]
+
+
+# 스캔 피펫 (PIPET_MODEL=scan) 정답 (2026-11-30 밤 사용자: O2 성공을 기다리지 말고 규칙 기반 자세에서 따오기). logs/tgt_r15.npz
+# R14 규칙 동작 512 env (토크 0.23, 위치 ±5 mm ±5°): 끝까지 들고 있고 버튼이 5 mm 넘게 눌린 62 env 의 rdy_push_tip 도착 순간 자세 (위치 중앙, 자세 평균).
+# 퍼짐 p50/p90 7.5/17.2 mm, 4.2/7.1°. 토크 0.92 에서 눌린 7 env 도 같은 자세 (1.8 mm, 1.6°). 옛 정답 (real 모델) 과 21 mm / 4°
+H1S_TARGET_P: tuple = (-0.1477, -0.0337, 0.0228)
+H1S_TARGET_Q: tuple = (0.4724, -0.0099, 0.8734, 0.1177)
+
+
+@configclass
+class Grasp3PressH1sHoldEnvCfg(Grasp3PressH1HoldEnvCfg):
+    """H1s-hold: H1-hold 그대로 + 정답만 스캔 피펫 규칙 기반 자세 (PIPET_MODEL=scan 와 같이 쓴다)."""
+    pose_target_p: tuple | None = H1S_TARGET_P
+    pose_target_q: tuple | None = H1S_TARGET_Q
+
+
+@configclass
+class Grasp3PressH1ReachEnvCfg(Grasp3PressH1HoldEnvCfg):
+    """H1-reach (2026-11-26 사용자가 원하는 쪽: 정답 자세까지 가는 길도 3지가 맡는다). task `Pipet-Grasp3Press-H1Reach-Direct-v0`.
+    순서: 엄지·검지 고리로 걸어 쥐고 들기 (R14 grasp0, 규칙) -> 3지가 쥠 (참조 = rdy_push_tip 의 3지 자세 + 정책 보정) -> 엄지·검지를 뗌 (rdy_push_tip)
+    -> 기다림 -> 누르기 (push_tip). R14 의 손 안 조작 (index_out, pick, 검지 800 mA 로 밀어 올리기 up, grasp3·4, 고쳐 잡기) 은 없다 = 그 일을 3지가 한다.
+    시각 [s] (쥐기 시작 기준): 들기 끝 4.2, 3지 쥐기 4.2-5.2, 엄지·검지 떼기 5.4-6.4, 기다림 -9.6, 누르기 (딸깍 구간 1.75 초).
+    에피소드 2.0 + 1.7 + 2.5 + 5.4 + 1.75 = 13.35 초 = 267 step. 보상은 들기 끝 (4.2 초) 부터.
+    들기 끝의 피펫은 정답에서 39 mm / 30° (S_O2_three 기록) -> 3지 (+ 손바닥, 중력) 만으로 그만큼 옮겨야 한다. 보정 범위를 0.5 rad 로 넓혔다."""
+    t_hold_s: float = 2.7 + 3.0 - 0.3
+    residual_max_rad: float = 0.5
+    residual_max_click_rad: float = 0.5
+    pose_from_s: float = 4.2        # 들기 끝 = 정책이 움직이기 시작할 때부터 (첫 시도 5.4 초: 정책이 무너진 뒤 '쥐고만 있어도' 받는 보상이 없어 다시 못 배웠다)
+    reference: list = [
+        (0.0, "ready", {}),
+        (1.5, "grasp0", {}), (4.2, "grasp0", {}),                                     # 걸어 쥐기 + 들기 (R14 와 같음)
+        (5.2, "grasp0", {"three": "rdy_push_tip"}), (5.4, "grasp0", {"three": "rdy_push_tip"}),   # 3지 쥐기 (엄지·검지는 고리 그대로)
+        (6.4, "rdy_push_tip", {}), (6.6, "rdy_push_tip", {}),                         # 엄지·검지 뗌 = 누르기 준비 자세
+    ]
+
+
+@configclass
+class Grasp3PressH1HoldVarEnvCfg(Grasp3PressH1HoldEnvCfg):
+    """H1-hold + 엄지·검지 동작 다양화 (2026-11-27 사용자 아이디어 A). task `Pipet-Grasp3Press-H1HoldVar-Direct-v0`.
+    1 차 목표의 '엄지·검지가 무슨 일을 해도' 를 넓힌다: H1-hold 는 늘 같은 누르기 모션만 겪는다 -> 기다리는 2 초와 누르기 동안 env 마다
+    엄지·검지 목표에 오프셋 ± 12°, 누르는 속도 0.6-1.5 배, 기다리는 동안 꼼지락 (진폭 0-8°, 0.5-2 Hz) 을 준다 (80 % env, 나머지 20 % 는 원래 모션).
+    정답 6DoF·보상·관측·행동은 H1-hold 와 같다 (H1-hold checkpoint 에서 이어받는다). 버튼은 안 눌릴 수 있다 (지표는 6DoF).
+    실기 묶음은 원래 모션으로 만든다 (export 때 --set ti_var=False): 실기 runner 는 다양화를 하지 않는다."""
+    ti_var: bool = True
+
+
+@configclass
+class Grasp3PressH1bHoldEnvCfg(Grasp3PressH1HoldEnvCfg):
+    """H1b-hold = π3-1 (2026-11-27 사용자): H1-hold 와 같고 보상만 H1b (6DoF + 3지 토크 분산 벌점). task `Pipet-Grasp3Press-H1bHold-Direct-v0`.
+    H1 teacher (2026-11-26_18-47-52_H1_teacher_hold model_998) 에서 이어받는다."""
+    rewards: RewardsCfg = H1bRewards()
+
+
+@configclass
+class Grasp3PressH1cHoldEnvCfg(Grasp3PressH1bHoldEnvCfg):
+    """H1c = π3-1 을 π2 와 번갈아 학습 (2026-11-27 밤 사용자). task `Pipet-Grasp3Press-H1cHold-Direct-v0`, env class `env_h1c.Grasp3PressH1cEnv`.
+    H1b (6DoF + 3지 토크 분산) 와 같고, 누르기 구간의 엄지·검지를 에피소드마다 규칙 / 멈춤 / 고정 π2 중 하나가 움직인다 (h1c_mix 비율).
+    π2 는 h1c_pi2 의 TorchScript 들 (H2, H2w student exported policy.pt) 중 하나. 실기 묶음은 H1bHold task 로 만든다 (같은 관측·행동, 규칙 누르기)."""
+    h1c_pi2: str = "auto"            # "auto" = logs/rsl_rl/grasp3_press 의 마지막 *_<h1c_pi2_runs 각각> /exported/policy.pt. 아니면 ':' 로 이은 경로
+    h1c_pi2_runs: str = "H2_student_press:H2w_student_press"
+    h1c_mix: tuple = (0.3, 0.2, 0.5)  # rule, zero, pi2
+    h1c_pi2_steps: int = 80           # π2 진행도 분모 (H2 의 π2 구간 step 수)
+    h2_delta_rad: float = 0.08        # π2 한 step 최대 목표 이동 (H2 와 같음)
+    h1c_pi2_freeze: str = "none"      # "pressed" = π2 가 버튼을 10 mm 넘게 누르면 그때 엄지·검지 목표를 고정 (H1g, 2026-11-28 사용자: π3 는 올바른 누르기의 외란만 버티면 된다)
+
+
+
+@configclass
+class Grasp3PressH1jHoldEnvCfg(Grasp3PressH1cHoldEnvCfg):
+    """H1j = 새 π3 (2026-11-29 사용자): π2 = H2c 고정 (누른 뒤에도 4 초 유지를 배운 π2) 을 상대로, 세 손가락이 다 받치게 (보상 H1j = H1 + 받침 항).
+    엄지·검지 섞기 비율은 h1c_mix (기본 규칙 30 / 멈춤 20 / π2 50 %). 누른 뒤 고정 없음. 옛 H1 teacher 에서 lr 1e-4 로 이어받기. task `Pipet-Grasp3Press-H1jHold-Direct-v0`."""
+    rewards: RewardsCfg = H1jRewards()
+    h1c_pi2_runs: str = "H2c_student_press"
+
+
+@configclass
+class Grasp3PressH1kHoldEnvCfg(Grasp3PressH1jHoldEnvCfg):
+    """H1k = H1j 와 같은 env, 보상만 H1k (받침 항 mean). task `Pipet-Grasp3Press-H1kHold-Direct-v0`."""
+    rewards: RewardsCfg = H1kRewards()
+
+
+@configclass
+class Grasp3PressH1gHoldEnvCfg(Grasp3PressH1cHoldEnvCfg):
+    """H1g = 새 π3 (2026-11-28 18 시 사용자 승인): 섞는 env 에서 π2 가 누른 뒤에도 배운 적 없는 행동으로 피펫을 흔들어 (마지막 행동 크기 0.69)
+    H1d / H1e / H1f 가 600 회 뒤 나빠졌다 -> π2 방식은 버튼이 10 mm 눌리면 엄지·검지 목표를 고정 (규칙 누르기처럼 누른 채 유지).
+    보상 H1 (6DoF 만 + 실패). O2 teacher model_499 에서 시작. task `Pipet-Grasp3Press-H1gHold-Direct-v0`. 실기 묶음은 H1bHold task 로."""
+    rewards: RewardsCfg = H1Rewards()
+    h1c_pi2_freeze: str = "pressed"
+
+
+@configclass
+class Grasp3PressH1dHoldEnvCfg(Grasp3PressH1cHoldEnvCfg):
+    """H1d = 새 π3 (2026-11-28 사용자): H1c 와 같은 env (누르기 구간 엄지·검지 = 규칙 / 멈춤 / 고정 π2 H2·H2w 섞음) + 보상 H1d
+    (6DoF + 3지 토크 분산 + 버튼 깊이 약 33 %). 이어받기 대신 O2 teacher (2026-11-25_11-04-03_O2_teacher_rma_three model_499) 에서 시작 (H1 과 같은 출발점).
+    task `Pipet-Grasp3Press-H1dHold-Direct-v0`. 실기 묶음은 H1bHold task 로 만든다."""
+    rewards: RewardsCfg = H1dRewards()
+
+# H2 (3rd sprint, 2026-11-27): 고정 π3 + 엄지·검지 누르기 정책 π2. 시작 상태 = scripts/h2_snapshots.py 가 저장한 파일
+H2_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", "logs", "h2")
+
+
+@configclass
+class Grasp3PressH2EnvCfg(Grasp3PressH1HoldEnvCfg):
+    """H2 (2026-11-27 사용자, docs/3rd_sprint_plan.md): 3지는 고정한 π3 (H1_student_hold1000, env 안에서 TorchScript) 가 6DoF 를 붙잡고,
+    엄지·검지 8 관절은 π2 (이 env 의 행동 8) 가 버튼을 누른다. task `Pipet-Grasp3Press-H2-Direct-v0`, env class `env_h2.Grasp3PressH2Env`.
+    시작 = H1-hold 를 π3 로 '누르기 준비 자세 2 초 대기' 끝 (정책 step 604) 까지 돌린 상태 (저장 파일에서 복원). 규칙 기반 엄지·검지 누르기는 없다.
+    π2 행동: 잔차 없음, 목표 += a x h2_delta_rad (관절 범위 전체). 길이 4 초 (80 step). 성공 = 이젝터 10 mm 를 1 초 (깊이만), 성공하면 끝.
+    관측 107 = 관절각·속도·목표·토크 80 + 촉각 18 + 진행도 1 (π2 시작 0 -> 끝 1) + 직전 행동 8. 보상 -> rewards/hold3.py H2Rewards."""
+    rewards: RewardsCfg = H2Rewards()
+    act_three_only: bool = False
+    act_ti_only: bool = True
+    policy_fingers: str = "all"
+    succ_depth_only: bool = True
+    success_ends: bool = True
+    t_click_s: float = 4.0
+    h2_pi3: str = os.path.join(H2_DIR, "..", "..", "pipet_rl_deploy", "bundles", "H1_student_hold1000", "policy.pt")
+    h2_snapshot: str = os.path.join(H2_DIR, "snap_hold1000.pt")
+    h2_delta_rad: float = 0.08      # π2 한 step 최대 목표 이동 (1.6 rad/s)
+    h2_pi3_ema: float = 0.3         # π3 학습 때 값 (H1-hold action_ema)
+    h2_pi3_rmax: float = 0.3        # π3 보정 범위 (H1-hold residual_max_click_rad)
+    h2_pi3_k0: int = 124            # π3 진행도: H1-hold 의 정책 시작 step
+    h2_pi3_n_act: int = 639         # π3 진행도: H1-hold 의 에피소드 길이 (그 뒤는 1)
+    h2_thumb_only: bool = False     # H2t (2026-12-01): 깊이 보상·성공 = 엄지가 버튼을 h2_thumb_min_n 넘게 밀고 검지는 안 닿을 때만
+    h2_thumb_min_n: float = 1.0
+    h2_pi2_rmax: float = 0.0        # > 0 이면 π2 = 규칙 기반 엄지·검지 누르기 참조 + 행동 x 이 값 (rad, 저역 통과 h2_pi3_ema). 0 = 옛 적분 방식 (2026-12-01)
+    h2_blend_s: float = 0.0         # > 0 이면 넘겨받은 뒤 이 시간 동안 3지 목표를 저장본의 손 목표 (앞 스킬 π1 의 마지막) -> π3 목표로 선형으로 섞는다 (2026-12-02, MESSI 식 전환 어댑터의 학습 없는 판). 0 = 바로 전환
+
+
+@configclass
+class Grasp3PressH2cEnvCfg(Grasp3PressH2EnvCfg):
+    """H2c = 새 π2 (2026-11-28 사용자): H2 와 같은 env, 보상 H2c (6DoF 몫 약 33 %), 성공해도 4 초 끝까지 (실기 DualRunner 와 같게).
+    π3 는 새 π3 (H1d student 묶음) — h2_pi3 / h2_snapshot 은 학습 명령에서 준다. task `Pipet-Grasp3Press-H2c-Direct-v0`."""
+    rewards: RewardsCfg = H2cRewards()
+    success_ends: bool = False
+
+
+@configclass
+class Grasp3PressH2tEnvCfg(Grasp3PressH2cEnvCfg):
+    """H2t (2026-12-01 사용자): 자유 8 관절 π2 가 '엄지로' 누르게. H2c env + h2_thumb_only + 보상 H2t. task `Pipet-Grasp3Press-H2t-Direct-v0`."""
+    rewards: RewardsCfg = H2tRewards()
+    h2_thumb_only: bool = True
+
+
+
+@configclass
+class Grasp3PressH3EnvCfg(Grasp3PressH1sHoldEnvCfg):
+    """H3 = 새 π3 '버티기' (2026-11-30 밤 사용자: π1 재파지 -> π3 버티기 -> π2 누르기). env class `env_h3.Grasp3PressH3Env`, task `Pipet-Grasp3Press-H3-Direct-v0`.
+    시작 = π1 (H1s-hold 정책) 으로 누르기 준비 자세 2 초 대기 끝 (정책 step 604) 까지 돌린 상태 (h2_snapshots.py, 경로는 학습 명령에서 env.h2_snapshot=…).
+    그 뒤 4 초 (80 step): 규칙 기반 엄지 누르기 (딸깍 참조 램프) + 피펫 몸통에 임의 힘·토크 외란, π3 (행동 12, 관측 111 = H1-hold 와 같음) 가 6DoF 를 붙잡는다.
+    외란 크기 (assumed): 힘 ≤ 2 N (피펫 무게 약 1–2 N, 엄지 누르는 힘 수 N 과 같은 자릿수), 토크 ≤ 0.05 N·m (2 N x 2.5 cm), 1 초마다 다시 뽑고 70 % 켬."""
+    rewards: RewardsCfg = H3Rewards()
+    t_click_s: float = 4.0
+    success_ends: bool = False
+    h2_snapshot: str = os.path.join(H2_DIR, "..", "h3", "snap_pi1.pt")
+    h3_force_n: float = 2.0
+    h3_torque_nm: float = 0.05
+    h3_resample_s: float = 1.0
+    h3_on_prob: float = 0.7
+    h3_k_start: int | None = None   # π3 시작 step (None = n_policy 604). 564 = 누르기 준비 자세 도착 (26.2 s), 저장본도 그 시각 (h2_snapshots.py --k 564)
+
+@configclass
+class Grasp3PressH3TEnvCfg(Grasp3PressH3EnvCfg):
+    """H3T (2026-12-03): H3 + 3지 토크 제곱 벌점 (`rewards/hold3.py H3TRewards`). task `Pipet-Grasp3Press-H3T-Direct-v0`. 시작 상태는 학습 명령에서 (env.h2_snapshot=…/snap_end_H1q4.pt)."""
+    rewards: RewardsCfg = H3TRewards()
+
+
+@configclass
+class Grasp3PressH1qEnvCfg(Grasp3PressH1sHoldEnvCfg):
+    """H1q = 짧은 π1, 잔차 없음 (2026-12-02 사용자: 긴 기준 모션 위의 잔차 대신 에피소드를 5–10 초로 줄이고 손 안 6DoF 정답으로 가져다 두기).
+    env class `env_h1q.Grasp3PressH1qEnv`, task `Pipet-Grasp3Press-H1q-Direct-v0`.
+    시작 = 기준 동작의 들기 끝 (정책 step k0, 엄지·검지 고리로 피펫을 매단 자세) 저장본 (h2_snapshots.py --zero --k <k0>, env.h2_snapshot=…).
+    행동 20 = 손 20 관절 목표 변화량 (action_mode delta, step 마다 ± delta_max_rad), 기준 동작 (시각표) 을 따르지 않는다. 팔은 들기 끝 자세 그대로.
+    전류 상한 = 관절마다 기준 동작 π1 구간 (k0 – n_policy) 의 최대 (검지 밀어 올리기 800 mA 등) 로 고정 (시각에 따라 바뀌지 않음).
+    에피소드 h1q_s 초. 성공 = 끝날 때 마지막 h1q_hold_s 초 동안 계속 정답 범위 안 (pose_tol_mm / deg). 정답은 학습 명령에서 (p16t 와 같은 새 정답)."""
+    rewards: RewardsCfg = H1qRewards()
+    policy_fingers: str = "all"
+    act_three_only: bool = False
+    action_mode: str = "delta"
+    delta_max_rad: float = 0.05     # 20 Hz 에서 최대 1 rad/s (assumed)
+    success_ends: bool = False
+    h2_snapshot: str = os.path.join(H2_DIR, "..", "h1q", "snap_lift.pt")
+    h1q_s: float = 8.0
+    h1q_hold_s: float = 1.0
+    h3_force_n: float = 0.0         # H3 env 의 외란: 끔
+    h3_torque_nm: float = 0.0
+    h3_resample_s: float = 1.0
+    h3_on_prob: float = 0.0
+    h3_k_start: int | None = None   # env 가 저장본의 시각으로 채운다
+    h1q_goal_snapshot: str | None = None   # H1q2: 끝 손 자세 목표 = 이 저장본의 손 관절 평균
+    h1q_squeeze_s: float = 0.0             # H1q3 (2026-12-02): > 0 이면 끝 (h1q_hold_s + 이 값) 초 전부터 3지 목표 범위를 ref[n_policy+1] ± h1q_squeeze_rmax 로 선형으로 조임 (끝 h1q_hold_s 초는 그 범위)
+    h1q_squeeze_rmax: float = 0.27         # π3 보정 범위 (h2_pi3_rmax 0.3) 보다 조금 안쪽
+    h1q_squeeze_ti_rmax: float = 0.0       # H1q4 (2026-12-02): > 0 이면 같은 시간표로 엄지·검지 8 관절 목표도 q_goal[:8] (π2 시작 = snap_pi1 실제 관절 평균) ± 이 값으로 조임
+
+
+# π3 (H3 student) 가 실제로 넘겨받은 시작 상태 (logs/h3/snap_pi1.pt, π3+π2 92.6 %) 의 손바닥 기준 피펫 자세 중심 (위치 중앙, 자세 고유벡터 평균).
+# 중심에서 퍼짐 p50 2.6 mm / 4.9°, 10 mm / 10° 안 85 % (2026-12-02, docs/1202조언_검토.md)
+PI3_START_P: tuple = (-0.1333, -0.0240, 0.0211)
+PI3_START_Q: tuple = (0.4889, -0.0368, 0.8678, 0.0811)
+
+
+@configclass
+class Grasp3PressH1q2EnvCfg(Grasp3PressH1qEnvCfg):
+    """H1q2 (2026-12-02 사용자): π3·π2 를 고정하고 π1 은 π3 시작 위치에 가져다 놓기만. task `Pipet-Grasp3Press-H1q2-Direct-v0`.
+    H1q 와 다른 점: 정답 = π3 시작 상태 중심 (PI3_START), 성공 범위 10 mm / 10°, 시작 상태 풀 (h1q_pool_snapshots.py + snap_pi1, 학습 때만 섞음 —
+    평가는 env.h2_snapshot=logs/h1q/pool_lift.pt 로 들기 끝만), 보상 H1q2 (끝 2 초 손 자세 -> π3 시작 손 자세)."""
+    rewards: RewardsCfg = H1q2Rewards()
+    pose_target_p: tuple | None = PI3_START_P
+    pose_target_q: tuple | None = PI3_START_Q
+    pose_tol_mm: float = 10.0
+    pose_tol_deg: float = 10.0
+    h2_snapshot: str = os.path.join(H2_DIR, "..", "h1q", "pool_mix.pt")
+    h1q_goal_snapshot: str = os.path.join(H2_DIR, "..", "h3", "snap_pi1.pt")
+
+
+def set_value(cfg, key: str, value):
+    """설정 값 하나 바꾸기 (스크립트의 --set 이름=값). 점으로 안쪽을 가리킨다 (rewards.heat_lambda).
+    보상 이름을 점 없이 써도 (w_contact3, succ_reward …) cfg.rewards 에서 찾는다 — 2026-11-24 까지의 명령과 같게."""
+    obj, name = cfg, key
+    while "." in name:
+        head, name = name.split(".", 1)
+        obj = getattr(obj, head)
+    if obj is cfg and not hasattr(cfg, name) and hasattr(cfg.rewards, name):
+        obj = cfg.rewards
+    if not hasattr(obj, name):
+        raise AttributeError("설정에 없는 이름: %s" % key)
+    cur = getattr(obj, name)
+    if value in ("None", "none", "null"):                               # 어느 형이든 None 으로 (2026-11-30: tuple 기본값을 끌 때)
+        setattr(obj, name, None)
+        return
+    if isinstance(cur, bool):
+        value = value in (True, "True", "true", "1", 1)
+    elif isinstance(cur, (int, float)) and not isinstance(value, (int, float)):
+        value = type(cur)(float(value))
+    elif isinstance(value, str) and "," in value and (cur is None or isinstance(cur, (tuple, list))):   # "(2,2)" -> (2.0, 2.0)
+        value = tuple(float(x) for x in value.strip("()[] ").split(","))
+    elif cur is None and isinstance(value, str):
+        value = None if value in ("None", "none") else float(value)
+    setattr(obj, name, value)
+
+
+@configclass
+class Grasp3PressH2fEnvCfg(Grasp3PressH2cEnvCfg):
+    """H2f = π2 (2026-11-29 밤): H2c + 6DoF 를 벌점 대신 점수로 (보상 H2f) + 촉각 문턱 배율 0.7–5 배·채널 끊김 20 % 랜덤화.
+    π3 는 옛 H1 (h2_pi3 / h2_snapshot 은 학습 명령에서). task `Pipet-Grasp3Press-H2f-Direct-v0`."""
+    rewards: RewardsCfg = H2fRewards()
+    dr_tact_scale: tuple | None = (0.7, 5.0)
+    dr_tact_drop: float = 0.2
+
+
+@configclass
+class Grasp3PressH1lHoldEnvCfg(Grasp3PressH1jHoldEnvCfg):
+    """H1l = π3 (2026-11-29 밤): π2 = H2c 를 섞은 env (H1j 와 같음) + 약지 항 (보상 H1l) + 촉각 랜덤화 (H2f 와 같은 범위).
+    옛 H1 처럼 O2 teacher 499 에서 시작. task `Pipet-Grasp3Press-H1lHold-Direct-v0`."""
+    rewards: RewardsCfg = H1lRewards()
+    dr_tact_scale: tuple | None = (0.7, 5.0)
+    dr_tact_drop: float = 0.2
+
+
+@configclass
+class Grasp3PressH1q3EnvCfg(Grasp3PressH1q2EnvCfg):
+    """H1q3 (2026-12-02 사용자): H1q2 + 끝 3지 손 모양을 π3 가 넘겨받을 수 있는 범위로. task `Pipet-Grasp3Press-H1q3-Direct-v0`.
+    H1q2 student 끝 상태로 π3 ∥ π2 (H2t) 를 돌리면 0 % (피펫 6DoF 는 3.1 mm / 3.0° 로 맞았지만 3지 목표가 π3 범위 ref ± 0.3 rad 를 최대 59° 벗어나
+    넘겨받는 순간 목표가 튀어 1 초 안에 기울어 떨어짐). 사용자 (10:30): 조이는 시간을 넉넉히 5 초 -> 에피소드 10 초:
+    0–4 s 자유, 4–9 s 동안 3지 목표 범위를 ref[605] ± 0.27 rad 로 선형으로 조이고, 9–10 s 는 그 범위 안에서 6DoF 유지 (성공 판정)."""
+    h1q_s: float = 10.0
+    h1q_squeeze_s: float = 5.0
+
+
+@configclass
+class Grasp3PressH1q4EnvCfg(Grasp3PressH1q3EnvCfg):
+    """H1q4 (2026-12-02 저녁 사용자 승인): H1q3 + 끝에 엄지·검지 8 관절도 π2 가 넘겨받는 손 모양 (snap_pi1 실제 관절 평균) ± 0.15 rad 로 조임.
+    H1q3 끝 -> π3 ∥ H2t 체인: π2 행동 0 이면 99.5 % 생존 (π3 은 잘 받음), π2 를 켜면 45.9 % / 성공 0 % — 엄지 접촉 1 % (snap_pi1 76 %) 등 엄지·검지 상태가 π2 학습 분포 밖.
+    task `Pipet-Grasp3Press-H1q4-Direct-v0`."""
+    h1q_squeeze_ti_rmax: float = 0.15

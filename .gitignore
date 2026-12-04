@@ -1,0 +1,38 @@
+# 이 레포에는 RL 코드만 올린다. 아래 두 폴더는 로컬 참고용 (원본은 따로 관리)
+/CES_2027/
+/pipette_orchestrator/
+
+# 앞 과제 보고서 html (영상 포함, 큼)
+/docs/from_v6_core_rl/*.html
+
+# 파이썬
+__pycache__/
+*.pyc
+*.egg-info/
+
+# 학습 생성물
+logs/
+runs/
+outputs/
+cache/
+wandb/
+*.pt
+*.mp4
+*.gif
+
+# 실기 영상·로그
+video/
+ref_data/
+
+# USD 는 생성물. 단 V6_F_R 은 손 원본이라 넣는다 (v6_core_rl 과 같음)
+assets/usd/*
+!assets/usd/V6_F_R/
+
+# 대외비 문서
+wrfm_alignment.html
+
+# 개인 설정·비밀
+.claude/settings.local.json
+.env
+.vscode/
+.idea/
