@@ -42,6 +42,43 @@ from policy_runner import PolicyRunner  # noqa: E402
 from pipet_regrasp.tasks.grasp3_press.env_cfg import set_value  # noqa: E402
 
 
+def check_snap(env, u, c, b):
+    """저장본에서 시작하는 env (P4G): 복원한 상태를 runner.start_from 으로 넘기고 에피소드 끝까지 관측·이력·목표·전류를 대조한다."""
+    obs, _ = env.reset()
+    S, i = u.snap, int(u.snap_id[0])
+    np_ = lambda t: t.detach().cpu().numpy().astype(np.float64)       # noqa: E731
+    r = PolicyRunner(args.out)
+    r.start_from(np_(u.hand_target[0]), k=int(u.episode_length_buf[0]), hist=np_(S["hist"][i]), prev_action=np_(u.prev_action[0]),
+                 act_used=np_(u.act_used[0]), ref_delta=np_(u.ref_delta[0]), push_off=np_(u.push_off[0]))
+    kp, st = np_(u.kp_ma_per_rad), float(b["stiffness_nm_per_rad"])
+    d_obs, d_hist, d_tgt, d_ma, n, worst = 0.0, 0.0, 0.0, 0.0, 0, None
+    for s in range(int(u.max_episode_length)):
+        if s == 0:                                                       # 복원 직후 첫 관측 = 저장본 토크, 촉각 0 (env_h3._get_observations)
+            cur = np_(S["tau_obs"][i]) * float(c.tau_ref_nm) / st * kp
+            force = np.zeros(r.n_tact)
+        else:
+            cur = np_(u.robot.data.applied_torque.torch[0, u.hand_idx]) / st * kp
+            force = np_(u.tact_ema[0] if u.tact_alpha < 1.0 else u.contact.data.net_forces_w.torch.norm(dim=-1)[0, u.cs_sensor])
+        tgt, ma = r.step(np_(u.hand_q[0]), np_(u.robot.data.joint_vel.torch[0, u.hand_idx]), cur, force, "force")
+        e = np.abs(r.last_obs - np_(obs["policy"][0]))
+        if e.max() > d_obs:
+            d_obs, worst = float(e.max()), int(e.argmax())
+        d_hist = max(d_hist, float(np.abs(r.hist.reshape(-1) - np_(obs["hist"][0])).max()))
+        obs, _, te, tr, _ = env.step(torch.tensor(r.prev_action, dtype=torch.float32, device=u.device)[None])
+        n += 1
+        if bool(te[0] | tr[0]):
+            break
+        d_tgt = max(d_tgt, float(np.abs(tgt - np_(u.hand_target[0])).max()))
+        sim_ma = ma * float(u.dr["current"][0])
+        if r.k - 1 >= r.n_policy:                                        # 딸깍 구간 엄지 = thumb_current_ma 그대로 (env._click_begin 은 전류 랜덤 배율을 안 곱한다)
+            sim_ma[:4] = ma[:4]
+        d_ma = max(d_ma, float(np.abs(sim_ma - np_(u.goal_ma[0])).max()))
+    print("[check] 저장본 %d 에서 %d step 대조 (k %d -> %d) | 최대 오차: 관측 %.2e (칸 %s), 관절 이력 %.2e, 손 목표 %.2e rad, 전류 상한 %.2e mA"
+          % (i, n, int(b["k_snap"]), r.k, d_obs, worst, d_hist, d_tgt, d_ma))
+    print("[check] %s" % ("같다" if max(d_obs, d_hist, d_tgt) < 1e-3 and d_ma < 1e-2 else "다르다 - deploy/policy_runner.py 를 env 와 맞출 것"))
+    return n
+
+
 def main():
     cfg = parse_env_cfg(args.task, device=args.device, num_envs=1)
     for kv in args.set:
@@ -78,13 +115,30 @@ def main():
     if u.push_k0 >= 0:
         b.update(push_k0=int(u.push_k0), push_k1=int(u.push_k1), push_w=L(u.push_w), push_goal=L(u.push_goal),
                  push={"tol_deg": c.push_tol_deg, "move_deg": c.push_move_deg, "stall_steps": int(c.push_stall_steps), "step_deg": c.push_step_deg, "cap_deg": float(u.push_cap_deg)})
+    b.update(act_four_only=bool(getattr(c, "act_four_only", False)), residual_index_scale=float(getattr(c, "residual_index_scale", 1.0)),
+             residual_thumb_scale=float(getattr(c, "residual_thumb_scale", 1.0)))
+    snap = getattr(u, "snap", None)
+    if snap is not None:                                                 # P4G 등 저장본에서 시작하는 env (2026-12-10): 넘겨받는 시각·상태
+        S = {k: v.cpu() for k, v in snap.items()}
+        ks = int(u.k_start)
+        b.update(k_snap=ks, snap_hand_target=L(S["hand_target"].mean(0)), snap_ref_delta=L(S["ref_delta"].mean(0)), snap_push_off=L(S["push_off"].mean(0)),
+                 snap_goal_ma=L(S["goal_ma"].mean(0)))
+        r0 = u.ref[ks + 1].cpu()
+        print("[bundle] 저장본 시작 k=%d | 저장본 손 목표 퍼짐 최대 %.2e rad | ref[k+1] - 저장본 목표 (검지~소지) 최대 %.3f rad, 엄지 %.3f | ref_delta 최대 %.3f, push_off 최대 %.3f | relax_w %.2f push_w %.2f (k+1)"
+              % (ks, float(S["hand_target"].std(0).max()), float((r0 - S["hand_target"][0])[4:].abs().max()), float((r0 - S["hand_target"][0])[:4].abs().max()),
+                 float(S["ref_delta"].abs().max()), float(S["push_off"].abs().max()),
+                 float(u.relax_w[ks + 1]) if u.relax_k0 >= 0 else 0.0, float(u.push_w[ks + 1]) if u.push_k0 >= 0 else 0.0))
     assert c.action_mode == "residual" and c.click_mode == "policy", "residual 행동 + 정책 딸깍 (click_mode policy) 만 지원한다"
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "bundle.json"), "w", encoding="utf-8") as f:
         json.dump(b, f)
     shutil.copy(args.policy, os.path.join(args.out, "policy.pt"))
     print("[bundle] %s: %d step (쥐기 시작 %d, 딸깍 %d), 참조 %s" % (args.out, b["n_act"], k0, b["n_policy"], tuple(u.ref.shape)))
-    if args.check:
+    if args.check and snap is not None:
+        for _ in range(8):                                               # 놓쳐서 일찍 끝나면 딸깍 구간을 못 보니, 끝까지 간 에피소드가 나올 때까지
+            if check_snap(env, u, c, b) >= b["n_act"] - b["k_snap"]:
+                break
+    elif args.check:
         r = PolicyRunner(args.out)
         obs, _ = env.reset()
         d_obs, d_hist, d_tgt, d_ma = 0.0, 0.0, 0.0, 0.0

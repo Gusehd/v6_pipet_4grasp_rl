@@ -61,6 +61,20 @@ def torque3(env, rc, s):
     return -rc.torque3_lambda * env.heat3_acc
 
 
+@term("cur4", "w_cur4")
+def cur4(env, rc, s):
+    return -rc.w_cur4 * env.cur4_a
+
+
+@term("heat4", "w_heat4")
+def heat4(env, rc, s):
+    """P4G (2026-12-09): 라그랑주 열 제약. -(λ_합 x 4지 ∑I²dt / 목표 + λ_최대 x 가장 뜨거운 관절 I²dt / 목표). λ 는 env 가 갱신 (env_p4f.py)."""
+    c = env.cfg
+    i2 = env.i2_step
+    hot = i2.gather(1, env.ep_i2j.argmax(-1, keepdim=True)).squeeze(-1)  # 지금까지 가장 뜨거운 관절의 이번 step 열
+    return -rc.w_heat4 * (env.lam[0] * i2.sum(-1) / c.heat4_target + env.lam[1] * hot / c.hot4_target)
+
+
 @term("spread", "spread_mu")
 def spread(env, rc, s):
     return -rc.spread_mu * (env.spread3_acc if rc.spread_fingers == "three" else env.spread_acc)
@@ -126,6 +140,23 @@ def noz_in(env, rc, s):
     return rc.w_noz_in * env.g_in.float()
 
 
+@term("tact_center", "w_tact_center")
+def tact_center(env, rc, s):
+    on = (env.tact_ema > env.tactile_thr).float().sum(-1)
+    return rc.w_tact_center * on.clamp(max=3.0) / 3.0
+
+
+@term("ti_contact", "w_ti_contact")
+def ti_contact(env, rc, s):
+    return -rc.w_ti_contact * (env.finger_force()[:, :2] > env.cfg.h_ti_contact_n).any(-1).float()
+
+
+@term("pose_dead", "w_pose_dead")
+def pose_dead(env, rc, s):
+    d = ((env.hand_target[:, 8:] - env.g_h0[:, 8:]).abs() - rc.pose_dead_rad).clamp(min=0.0) / rc.pose_dead_rad
+    return -rc.w_pose_dead * d.mean(-1)
+
+
 @term("noz_z", "w_noz_z")
 def noz_z(env, rc, s):
     return -rc.w_noz_z * (env.g_dz.abs() / 5.0).clamp(max=1.0)
@@ -185,7 +216,7 @@ def pre_press(env, rc, s):
 
 @term("click_slip", "w_click_slip")
 def click_slip(env, rc, s):
-    return -rc.w_click_slip * env.ck_now_slip.clamp(max=4.0) * s.in_click
+    return -rc.w_click_slip * env.ck_now_slip.clamp(max=rc.click_slip_clamp) * s.in_click
 
 
 @term("click_hold6", "w_click_hold6")
@@ -234,13 +265,16 @@ def fast(env, rc, s):
     return rc.w_fast * saved * s.done_ok
 
 
-@term("fail", "fail_penalty", "fail_heat_remaining")
+@term("fail", "fail_penalty", "fail_heat_remaining", "fail_remaining_per_step")
 def fail(env, rc, s):
     f = env.failed.float()
     pen = torch.full_like(f, rc.fail_penalty)
     if rc.fail_penalty_click is not None:                                # 딸깍 구간의 실패는 따로
         pen = torch.where(env.episode_length_buf > env.n_policy, torch.full_like(f, rc.fail_penalty_click), pen)
     out = -pen * f
+    if rc.fail_remaining_per_step:                                       # 남은 step 마다 벌점 (일찍 떨어뜨리기가 버티기보다 싸지 않게)
+        left = (env.max_episode_length - env.episode_length_buf).clamp(min=0).float()
+        out = out - f * left * rc.fail_remaining_per_step
     if rc.fail_heat_remaining:                                           # 남은 step 동안 지금 발열이 계속된 것으로
         left = (env.max_episode_length - env.episode_length_buf).clamp(min=0).float()
         out = out - f * left * (rc.heat_lambda * env.heat_acc + rc.spread_mu * (env.spread3_acc if rc.spread_fingers == "three" else env.spread_acc))

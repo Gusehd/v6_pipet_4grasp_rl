@@ -155,7 +155,7 @@ def learn_with_eval(runner, env, max_iterations: int, interval: int, video_dir: 
                     ", 영상 " + path if path else ""), flush=True)
                 if "eval/g_end_mm" in res:
                     print("[evalG] iter %d: 성공 %.1f %% (2 mm 5 deg 1 초), 1/2/3/5 mm %.1f / %.1f / %.1f / %.1f %%, 끝 거리 중앙 %.2f mm (p90 %.1f), 최소 거리 %.2f mm, 기울기 %.1f deg, 시작 %.1f mm, 걸린 시간 %.1f s, 높이 변화 %.1f mm, 학습 난이도 %.0f mm" % (
-                        it, 100 * res["eval/success"], *(100 * res["eval/g_ok%d" % q] for q in (1, 2, 3, 5)), res["eval/g_end_mm"], res["eval/g_end_mm_p90"], res["eval/g_min_mm"],
+                        it, 100 * res["eval/success"], *(100 * res["eval/g_ok%d" % q] for q in (1, 2, 3, 5)), res["eval/g_end_mm"], res.get("eval/g_end_mm_p90", float("nan")), res.get("eval/g_min_mm", float("nan")),
                         res["eval/g_end_deg"], res["eval/g_start_mm"], res["eval/g_time_s"], res["eval/g_dz_mm"], env.unwrapped.cfg.g_levels_mm[env.unwrapped.level]), flush=True)
                 if "eval/pose_in" in res:                                # H 계열: 1 순위 지표 (track_best.py 가 이 줄로 best 를 고른다)
                     print("[eval6] iter %d: 범위 안 %.1f %%, 위치 오차 %.1f mm, 자세 오차 %.1f deg, 누르는 동안 범위 안 %.1f %%, 3지 토크 합 %.2f N·m·s" % (

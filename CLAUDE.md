@@ -5,6 +5,7 @@
 피펫 손 안 재파지 강화학습. 규칙 기반 모션으로 피펫을 집은 뒤, 오케스트레이터가 비전으로 준 목표 좌표에
 **피펫 팁이 오도록 손 안에서 피펫을 조금 옮긴다** (3 지 파지 상태에서 3 지 ~ 5 지를 움직임, 큰 변화는 아님). 그다음 구멍에 팁을 끼운다.
 
+- **진행 상황·다음 할 일: `docs/HANDOFF_1207.md` — 새 세션은 이것부터 읽는다**
 - 앞 과제에서 넘겨받은 지식·코드 위치·교훈·설계 제안: `docs/from_v6_core_rl/KNOWLEDGE.md` — **먼저 읽는다**
 - 앞 과제 보고서 (영상 포함 html): `docs/from_v6_core_rl/3rd_sprint_final_1204.html`, `3rd_sprint_halfway_1201.html`
 - 앞 과제 레포 `/home/wr/rl_project/v6_core_rl` (브랜치 `3rd_sprint_eddie`) — 같은 손·피펫·Isaac Lab 환경. 코드를 가져올 때는 출처를 README 에 적는다

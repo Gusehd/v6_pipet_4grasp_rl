@@ -9,7 +9,8 @@ from isaaclab.utils.configclass import configclass
 
 from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
 
-from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
+from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4RRewards, PTRewards
+from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
 
 _DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
 _DECIMATION = int(round(LAB["physics_hz"] / SIM["control_hz"]))   # 정책 20 Hz -> 6
@@ -139,6 +140,14 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
     # 촉각 랜덤화 (2026-11-29 밤: 실기 쥐기 압력 상승 +9–45 hPa < sim 문턱 41 hPa 환산 -> 실기 촉각은 대부분 0). actor (와 그 안의 π3) 의 0/1 촉각만
     dr_tact_scale: tuple | None = None   # (lo, hi): env·채널마다 문턱 x 배율 (log 균등). 평가에서 고정 배율은 (x, x)
     dr_tact_drop: float = 0.0            # env·채널마다 이 확률로 그 에피소드 내내 0 (끊김). 1.0 = 촉각 전부 0
+    # 보수적 촉각 (2026-12-07 사용자: 실기 센서는 패드 중앙에, 수직에 가까운 힘이어야 읽힌다 -> sim 1 이면 실기도 1 이 되게).
+    # "net" = 예전 (센서 body 의 전체 접촉력 크기). "conservative" = 피펫 접촉만, 접촉점이 패드 중심에서 정규화 반지름 tact_r_frac 안,
+    # 접촉 법선이 패드 법선에서 tact_cone_deg 안일 때 그 수직 성분 (pipet_regrasp.tactile_pads). 중심 근처 (r_frac ~ near_frac) 는 step 마다 확률 tact_near_p 로 넣는다
+    tactile_model: str = "net"
+    tact_r_frac: float = 0.5
+    tact_cone_deg: float = 30.0
+    tact_near_frac: float = 1.5
+    tact_near_p: float = 0.0
 
     # ---------- 종료 (PLAN 2 절) ----------
     min_lift_m: float = 0.10        # 들기 끝난 뒤 피펫 높이가 시작보다 이만큼 안 올라가 있으면 실패 (낙하)
@@ -165,7 +174,14 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
     push_step_deg: float = 1.5
     # ---------- 2026-11-25: 3지만 학습하는 계열 (O2) 용 옵션 (기본은 예전 그대로) ----------
     act_ti_only: bool = False       # True 면 행동이 8 개 = 엄지·검지 8 관절뿐 (H2, 2026-11-27: 3지는 고정 π3 가 env 안에서 움직인다). 관측의 직전 행동도 8 개
+    contact_points_per_prim: int = 32   # 보수적 촉각 센서 (pc_<패드>) 의 env 당 접촉점 버퍼. 넘치면 "Incomplete contact data" 경고와 함께 접촉점이 버려진다 (P4G 2048 env 에서 넘침, 2026-12-09)
     succ_depth_only: bool = False   # True 면 성공 = 이젝터 pressed_m 이상을 hold_s 동안 (밀림·3지 접촉 조건 없음. H2: 6DoF 유지는 π3 와 작은 보상 항이 맡는다)
+    act_four_only: bool = False     # True 면 행동이 16 개 = 검지·중지·약지·소지 16 관절 (policy_fingers "four", 2026-12-08 P4 4지 파지). 관측의 직전 행동도 16 개
+    act_thumb_only: bool = False    # True 면 행동이 4 개 = 엄지 4 관절 (πT, 2026-12-08: 4지 16 관절은 env 안의 고정 π4 가 움직인다, env_pt.py). 관측의 직전 행동도 4 개
+    residual_thumb_scale: float = 1.0   # 엄지 4 관절의 residual 범위 배율 (πT: 시작 자세가 옛 정답에서 떨어져 있어 엄지가 버튼을 찾아가야 한다)
+    pt_pit: str | None = None       # P4R: 고정 πT (PT teacher export, 입력 = [πT 관측 103, priv 15]). 주면 엄지 = πT (규칙 아님)
+    pt_pi4: str | None = None       # πT: 고정 π4 (rsl_rl RMA teacher 를 export 한 TorchScript, 입력 = [π4 관측 115, priv 15])
+    residual_index_scale: float = 1.0   # 검지 4 관절의 residual 범위 배율 (P4: 기준 동작에서 펴져 있는 검지가 피펫까지 감아 쥘 수 있게)
     act_three_only: bool = False    # True 면 행동이 12 개 = 중지·약지·소지 12 관절뿐 (policy_fingers "three" 와 같이 쓴다). 관측의 직전 행동도 12 개
     # ---------- 2026-11-26: 손 안 6DoF 정답값 (H 계열). None = 안 씀 ----------
     pose_target_p: tuple | None = None   # 손바닥 (rh_Palm) 기준 피펫 root 위치 [m]
@@ -185,7 +201,7 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
     def __post_init__(self):
         n_tact = 18 if self.tactile_layout == "p18" else 13
         n_warp = 1 if self.warp_max > 0 else 0
-        n_a = 8 if self.act_ti_only else (12 if self.act_three_only else 20)
+        n_a = 4 if self.act_thumb_only else 8 if self.act_ti_only else (12 if self.act_three_only else (16 if self.act_four_only else 20))
         self.action_space = n_a + n_warp
         self.observation_space = 81 + n_a + n_tact + n_warp              # 관절각·속도·목표·토크 80 + 촉각 + 진행도 1 + 직전 행동 20 (3지만이면 12) (+ 직전 빨리 감기)
         self.state_space = self.observation_space + n_tact + 18          # critic = actor + 특권 (센서별 피펫 접촉력 + 피펫 상태 18)
@@ -201,6 +217,12 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
                 activate_contact_sensors=sp.activate_contact_sensors, articulation_props=sp.articulation_props, collision_props=sp.collision_props)
             self.scene.replicate_physics = False
         self.episode_length_s = self.t_approach_s + self.t_close_s + self.t_lift_s + self.t_hold_s + self.t_click_s
+        if self.tactile_model == "conservative":                         # 접촉점·센서 자세가 있어야 한다 (pc_<센서> 필터 센서)
+            from pipet_regrasp.scene_cfg import TACTILE18
+            assert self.tactile_layout == "p18", "보수적 촉각은 p18 배치만"
+            for b in TACTILE18:
+                sc = getattr(self.scene, "pc_" + b)
+                sc.track_contact_points, sc.track_pose, sc.max_contact_data_count_per_prim = True, True, self.contact_points_per_prim
 
 
 @configclass
@@ -607,6 +629,133 @@ class Grasp3PressH3TEnvCfg(Grasp3PressH3EnvCfg):
     """H3T (2026-12-03): H3 + 3지 토크 제곱 벌점 (`rewards/hold3.py H3TRewards`). task `Pipet-Grasp3Press-H3T-Direct-v0`. 시작 상태는 학습 명령에서 (env.h2_snapshot=…/snap_end_H1q4.pt)."""
     rewards: RewardsCfg = H3TRewards()
 
+
+P4_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", "logs", "p4")
+
+
+@configclass
+class Grasp4PressP4EnvCfg(Grasp3PressH3TEnvCfg):
+    """P4 = π4 '4지 파지 + 규칙 엄지 누르기' (2026-12-08 사용자, docs/plan_sprint3_1208.md). env class `env_h3.Grasp3PressH3Env`, task `Pipet-Grasp4Press-P4-Direct-v0`.
+    시작 = R14 규칙 동작 (행동 0) 으로 누르기 준비 자세 (rdy_push_tip) 도착 (26.2 s = step 564) 저장본 (h2_snapshots.py --zero --k 564).
+    그 뒤 2 초 대기 + 4 초 딸깍 (규칙 엄지 push_tip) = 120 step. 정책 = 검지·중지·약지·소지 16 관절 (행동 16), 엄지는 기준 동작 그대로.
+    검지는 기준 동작에서 펴져 있으므로 residual 범위를 2 배 (1.0 rad) 로 해 감아 쥘 수 있게. 외란 = H3 (힘 ≤ 2 N, 토크 ≤ 0.05 N·m, 1 초마다, 70 %).
+    촉각은 보수적 모델 (2026-12-07 결정)."""
+    rewards: RewardsCfg = P4Rewards()
+    policy_fingers: str = "four"
+    act_three_only: bool = False
+    act_four_only: bool = True
+    residual_index_scale: float = 2.0
+    pose_from_start: bool = True    # 6DoF 정답 = 그 env 의 시작 자세 (저장본은 옛 H1 정답에서 중앙 13 mm / 21° 떨어져 있어, 정답으로 끌면 재파지가 된다)
+    h2_snapshot: str = os.path.join(P4_DIR, "snap_rule564.pt")
+    h3_k_start: int | None = 564
+    tactile_model: str = "conservative"
+    tact_r_frac: float = 0.5
+    tact_cone_deg: float = 30.0
+
+
+@configclass
+class Grasp4PressPTEnvCfg(Grasp4PressP4EnvCfg):
+    """πT = 엄지 누르기 (2026-12-08 사용자, docs/plan_sprint3_1208.md 3 절 2 단계를 1 단계보다 먼저: π4 밤 학습에서 규칙 엄지가 버튼을 거의 못 눌렀다 —
+    시작 저장본의 피펫이 옛 H1 정답에서 중앙 13 mm / 21° 떨어져 규칙 push_tip 이 빗나간다. 성공 신호가 없으니 π4 도 버티기만 배웠다).
+    env class `env_pt.Grasp4PressPTEnv`, task `Pipet-Grasp4Press-PT-Direct-v0`. 시작 상태·외란·길이는 P4 와 같다 (step 564 저장본, 2 초 대기 + 4 초 누르기).
+    행동 4 = 엄지 4 관절 residual (기준 = rdy_push_tip -> push_tip 800 mA, 범위 x residual_thumb_scale). 4지 16 관절 = 고정 π4 (pt_pi4, P4_S1 model_450).
+    보상 -> rewards/hold3.py PTRewards (엄지 끝 ↔ 이젝터 거리, 버튼 깊이, 딸깍 판정, 미리 누르기·밀림·엄지 토크 벌점)."""
+    rewards: RewardsCfg = PTRewards()
+    policy_fingers: str = "all"
+    act_four_only: bool = False
+    act_thumb_only: bool = True
+    residual_thumb_scale: float = 1.5
+    pt_pi4: str = os.path.join(P4_DIR, "pi4_S1_450.pt")
+
+
+@configclass
+class Grasp4PressP4REnvCfg(Grasp4PressP4EnvCfg):
+    """P4R = π4 재학습 (번갈아 2 단계, 2026-12-08): P4 와 같은 4지 16 관절, 엄지 = 고정 πT (PT_S1 저장본). env class `env_pt.Grasp4PressP4REnv`,
+    task `Pipet-Grasp4Press-P4R-Direct-v0`. πT 는 버튼을 84 % 끝까지 누르지만 피펫이 손 안에서 9 mm 밀려 성공 0 % -> 4지가 그 반력을 버티게.
+    보상 P4R = P4 + 딸깍 밀림 벌점."""
+    rewards: RewardsCfg = P4RRewards()
+    residual_thumb_scale: float = 1.5
+    pt_pit: str = os.path.join(P4_DIR, "piT_300.pt")
+
+
+@configclass
+class Grasp4PressJ20EnvCfg(Grasp4PressP4EnvCfg):
+    """J20 = 엄지 + 4지 20 관절을 정책 하나로 같이 (2026-12-08 대조 실험: 번갈아 학습 대신 한 번에). env class `env_h3.Grasp3PressH3Env`,
+    task `Pipet-Grasp4Press-J20-Direct-v0`. 엄지 residual x 1.5, 검지 x 2. 보상 J20 = P4 (자세·성공) + PT 의 엄지 접근·깊이 항."""
+    rewards: RewardsCfg = J20Rewards()
+    policy_fingers: str = "all"
+    act_four_only: bool = False
+    residual_thumb_scale: float = 1.5
+
+
+@configclass
+class Grasp4PressP4FEnvCfg(Grasp4PressP4EnvCfg):
+    """P4F (2026-12-09 사용자 설계) = 4지 π4 를 '버튼 외력' 으로 먼저 단단하게. env class `env_p4f.Grasp4PressP4FEnv`, task `Pipet-Grasp4Press-P4F-Direct-v0`.
+    엄지는 누르기 준비 자세 그대로 (딸깍 참조 끔), 이젝터 패들 윗면 한 점에 엄지 대신 힘: 작용점 (길이 ± 6, 폭 ± 8 mm) x 방향 (누르는 축 원뿔 30°) x 크기 (8–15 N).
+    크기 근거: 버튼 강성 420 N/m (x 0.7–1.4) x 10 mm + 예압 ≈ 5–7 N 이 끝까지 누르는 데 필요, sim 성공 영상의 엄지 힘 7–10 N.
+    보상 P4F = P4R (자세·딸깍 판정·밀림·성공) + 4지 전류 합 벌점 (토크 제곱 벌점 대신)."""
+    rewards: RewardsCfg = P4FRewards()
+    click_ref_thumb: str | None = None
+    click_ref_scale: float = 0.0
+    p4f_force_n: tuple = (8.0, 15.0)
+    p4f_cone_deg: float = 30.0
+    p4f_len_mm: float = 6.0
+    p4f_wid_mm: float = 8.0
+    p4f_onset_s: tuple = (0.0, 0.5)
+    p4f_ramp_s: float = 0.3
+    p4f_grid: int = 0               # 평가: 9 면 env 번호로 9 x 9 격자 작용점
+
+
+@configclass
+class Grasp4PressP4GEnvCfg(Grasp4PressP4FEnvCfg):
+    """P4G (2026-12-09 새 sprint 첫 학습, docs/plan_sprint4_1209): P4F 와 같은 env class, 바뀐 것만
+    - 시작 = 실기 순서 재생 (흡입·분주 건너뜀) 의 rdy_push_tip 도착 상태 + 손 안 피펫 ± 2 mm / 3° (scripts/p0d_make_snap.py, snap_ces_rdy.pt 214 개)
+    - 외력 6–10 N (실기 엄지 약 8 N), 원뿔 10°, 작용점 ± 3 mm, 0.5 s 램프
+    - 성공 = 외력이 다 걸린 동안 밀림 < 5 mm·5° + 3지 접촉, 1 s 연속 (버튼 깊이 안 봄, P0-a). 성공해도 끝내지 않음
+    - 열 = 라그랑주 제약 (4지 ∑I²dt, 가장 뜨거운 관절), 선형 전류 벌점 끔
+    - 패드 마찰 2.0, 피펫 1.5 (PhysX 평균 -> 패드-피펫 1.75; 시뮬 손끝이 실기 고무보다 덜 잡는 것 보정, P0-c 마찰 2 시험)"""
+    rewards: RewardsCfg = P4GRewards()
+    h2_snapshot: str = os.path.join(P4_DIR, "snap_ces_rdy.pt")
+    p4f_force_n: tuple = (6.0, 10.0)
+    p4f_cone_deg: float = 10.0
+    p4f_len_mm: float = 3.0
+    p4f_wid_mm: float = 3.0
+    p4f_onset_s: tuple = (0.0, 0.5)
+    p4f_ramp_s: float = 0.5
+    succ_no_button: bool = True
+    success_ends: bool = False
+    heat4_target: float = 0.3       # 4지 에피소드 ∑I²dt [A²·s] 목표 (시뮬 규칙 4지 마찰 2, 8 N 2 s 에 0.32. 실기 규칙 push_tip 2 s 는 0.078)
+    hot4_target: float = 0.1        # 가장 뜨거운 4지 관절 ∑I²dt 목표
+    lam_lr: float = 0.002           # λ 갱신 (reset 이 있는 step 마다, 비용/목표 − 1 에 비례)
+    lam_max: float = 5.0
+    contact_points_per_prim: int = 128
+    lam_gate_succ: float = 0.5      # 성공률 EMA 가 이 값을 넘어야 λ 를 갱신 (그 전에는 λ = 0 그대로)
+    friction_pad: float | None = 2.0
+    friction_pipette: float | None = 1.5
+    max_tilt_deg: float = 180.0     # 12-10 00:10: 이 시작 자세는 피펫이 세계 수직에서 약 80° 누워 있어 75° 기준이면 가만히 있어도 0.5 s 만에 '기울기 실패'. 손 안 밀림 (5 mm·5°) 과 놓침으로만 판정
+
+
+
+@configclass
+class Grasp4PressP4GbEnvCfg(Grasp4PressP4GEnvCfg):
+    """P4G_b (2026-12-09 18:50 사용자 동의): P4G_a 가 성공 30 % 에서 정체 (외력 동안 밀림 중앙 10 mm, 중지 하나에 힘 몰림).
+    - 성공 밀림 기준 5 mm·5° -> 10 mm·8°
+    - 열 라그랑주 λ 를 처음부터 갱신 (성공률 문 없음) -> 중지 쏠림을 다른 손가락으로 나누게"""
+    succ_max_slip_mm: float | None = 10.0
+    succ_max_slip_deg: float | None = 8.0
+    lam_gate_succ: float = 0.0
+
+
+@configclass
+class Grasp4PressP4GcEnvCfg(Grasp4PressP4GEnvCfg):
+    """P4G_c (2026-12-09 22:40, 사용자: 외력을 잘 견디는 것이 목표, 열은 나중에).
+    - 열 제약 끔 (heat4_target 0 -> λ 안 움직임, w_heat4 0)
+    - 외력 커리큘럼: 크기 x f_level, f_level 0.05 에서 시작 (P4G_c 는 0.3), 성공 EMA > 0.6 이면 +0.05, < 0.3 이면 -0.05 (최대 1)
+    - 외력 동안 밀림 벌점·유지 보상 키움 (P4GcRewards). 성공 기준은 그대로 5 mm·5°
+    평가는 P4G task (외력 전부, 커리큘럼 없음) 로 한다."""
+    rewards: RewardsCfg = P4GcRewards()
+    heat4_target: float = 0.0
+    p4f_curr: tuple | None = (0.05, 0.6, 0.3, 0.05)   # 00:00 P4G_d: 0.3 에서 시작하면 출력 0 정책이 2–3 N 에도 기울어짐 70 % -> 0.05 (0.3–0.5 N) 부터
 
 @configclass
 class Grasp3PressH1qEnvCfg(Grasp3PressH1sHoldEnvCfg):

@@ -28,10 +28,17 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
         cfg.h3_k_start = int(snap["k"])
         super().__init__(cfg, render_mode, **kwargs)
         dev, N = self.device, self.num_envs
-        assert self.k_start == self.k_of(MARKS["ready"]), "저장본 시각이 지금 규칙 동작의 ready 와 다르다 - 저장본을 다시 만들 것"
-        self.arm_stop = self.k_start * cfg.decimation - self.ext0
+        assert not cfg.g_check_ready or self.k_start == self.k_of(MARKS["ready"]), "저장본 시각이 지금 규칙 동작의 ready 와 다르다 - 저장본을 다시 만들 것"
+        # 팔은 규칙 동작의 ready 자세에 세운다 (재파지·떼기·skill 2 내내). k_start 로 하면 skill 2 (k_start = 재파지 끝) 에서 팔이 규칙 동작의
+        # 그 시각 (내려가는 중) 자세로 한 번에 움직여 피펫이 50 mm 떨어졌다 (12-07 smoke)
+        self.arm_stop = self.k_of(MARKS["ready"]) * cfg.decimation - self.ext0
         self.n_short, self.n_hold = int(round(cfg.g_s / self.step_dt)), int(round(cfg.g_hold_s / self.step_dt))
-        self.k_end = self.k_start + self.n_short
+        # 2026-12-07 (2nd sprint): 재파지 n_short 뒤 규칙 떼기 (엄지·검지 목표 -> 시작 때 3지 자세 g_h0, g_release_s) + 대기 (g_settle_s).
+        # 떼는 동안에도 정책은 나머지 관절을 움직인다 (엄지·검지만 규칙이 덮어쓴다). 성공 = 끝 g_hold_s 동안 범위 안 -> 떼고 난 뒤에 판정
+        self.n_rel, self.n_set = int(round(cfg.g_release_s / self.step_dt)), int(round(cfg.g_settle_s / self.step_dt))
+        self.k_rel = self.k_start + self.n_short
+        self.n_total = self.n_short + self.n_rel + self.n_set
+        self.k_end = self.k_start + self.n_total
         assert self.k_end < self.n_policy
         # 저장본을 학습용 / 평가용으로 나눈다 (저장할 때 이미 섞었다)
         full, n = self.snap, self.n_snap
@@ -44,7 +51,7 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
         self.level = int(cfg.g_level0)
         self.rate_ema, self.rate_n = 0.0, 0
         z = lambda *s: torch.zeros(N, *s, device=dev)                    # noqa: E731
-        self.g_tgt, self.g_d, self.g_h0 = z(2), z(2), z(20)
+        self.g_tgt, self.g_d, self.g_h0, self.g_d0 = z(2), z(2), z(20), z(2)
         self.g_e, self.g_th, self.g_dz, self.g_z0, self.g_e0 = z(), z(), z(), z(), z()
         self.g_min = torch.full((N,), 1e3, device=dev)
         self.g_in = torch.zeros(N, dtype=torch.bool, device=dev)
@@ -52,10 +59,11 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
         self.g_cnt = torch.zeros(N, dtype=torch.long, device=dev)
         self.g_tin = torch.full((N,), float("nan"), device=dev)          # 처음으로 1 초 머문 때 [s]
         self._zax = torch.tensor([0.0, 0.0, 1.0], device=dev).expand(N, 3)
+        self.rel_from = torch.zeros(N, 8, device=dev)                    # 떼기 시작 때 엄지·검지 목표
         self.has_pose_target = True                                      # 평가 코드의 6DoF 자리에 (노즐 오차 mm, 기울기 deg) 를 넣는다 (_pose_update)
         self.g_ready = True
         print("[G] 시작 상태 학습 %d / 평가 %d 개, 시작 step %d, 에피소드 %d step, 성공 = 끝 %d step 동안 %.1f mm · %.1f deg 안, 명목 중심 %s mm, 행동 %d"
-              % (nt, n - nt, self.k_start, self.n_short, self.n_hold, cfg.g_tol_mm, cfg.g_tol_deg, [round(float(x) * 1e3, 1) for x in self.center], cfg.action_space))
+              % (nt, n - nt, self.k_start, self.n_total, self.n_hold, cfg.g_tol_mm, cfg.g_tol_deg, [round(float(x) * 1e3, 1) for x in self.center], cfg.action_space))
 
     def _k0(self):
         return getattr(self, "k_start", None) or super()._k0()
@@ -76,6 +84,14 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
         super()._pre_physics_step(actions)
         r = self.cfg.g_range_rad
         self.hand_target = torch.max(torch.min(self.hand_target, self.g_h0 + r), self.g_h0 - r)
+        if self.n_rel > 0:                                               # 규칙 떼기: 엄지·검지 (손 관절 0-7) 목표를 g_h0 로 선형으로
+            k1 = self.episode_length_buf + 1                             # 이번 행동이 만드는 step
+            first = k1 == self.k_rel + 1
+            if bool(first.any()):
+                self.rel_from[first] = self.hand_target[first, 0:8]
+            s_ = ((k1 - self.k_rel).float() / self.n_rel).clamp(0.0, 1.0)[:, None]
+            on = (k1 > self.k_rel)[:, None]
+            self.hand_target[:, 0:8] = torch.where(on, self.rel_from + (self.g_h0[:, 0:8] - self.rel_from) * s_, self.hand_target[:, 0:8])
 
     # ---------- 재기 ----------
     def _measure(self):
@@ -129,9 +145,15 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
             self.hist[fresh, :, i:i + self.n_tact] *= self.tact_keep[fresh][:, None, :]
         obs = super()._get_observations()
         self._measure()
-        d = (self.g_d * 100.0).clamp(-5.0, 5.0)                          # 10 mm = 1
-        obs["policy"] = torch.cat([obs["policy"], torch.nan_to_num(d)], dim=-1)
-        obs["critic"] = torch.cat([obs["critic"], torch.nan_to_num(d)], dim=-1)
+        d = torch.nan_to_num((self.g_d * 100.0).clamp(-5.0, 5.0))        # 10 mm = 1
+        if self.cfg.g_xy_once:                                           # 2026-12-07: 정책은 처음 받은 (dx, dy) 만 (오케스트레이터가 한 번 준다), 지금 남은 값은 특권
+            d0 = torch.nan_to_num((self.g_d0 * 100.0).clamp(-5.0, 5.0))
+            obs["policy"] = torch.cat([obs["policy"], d0], dim=-1)
+            obs["critic"] = torch.cat([obs["critic"], d0, d], dim=-1)
+            obs["priv"] = torch.cat([obs["priv"], d], dim=-1)
+        else:
+            obs["policy"] = torch.cat([obs["policy"], d], dim=-1)
+            obs["critic"] = torch.cat([obs["critic"], d], dim=-1)
         ff = torch.nan_to_num(self.finger_force()).clamp(max=20.0) * 0.1
         obs["priv"] = torch.cat([obs["priv"], ff], dim=-1)               # teacher 특권: 손가락별 피펫 접촉력 5 (피펫 자세는 이미 있다)
         return obs
@@ -183,6 +205,7 @@ class RegraspEnv(Grasp3PressH3Env, Grasp3PressInsertEnv):
         self.g_tgt[ids] = self.center[None] + torch.stack([r * torch.cos(a), r * torch.sin(a)], -1)
         self.g_z0[ids] = noz[:, 2]
         self.g_e0[ids] = (self.g_tgt[ids] - noz[:, :2]).norm(dim=-1) * 1e3
+        self.g_d0[ids] = self.g_tgt[ids] - noz[:, :2]                   # 오케스트레이터가 처음 주는 (dx, dy) [m]
         self.g_min[ids] = 1e3
         self.g_streak[ids] = 0
         self.g_cnt[ids] = 0

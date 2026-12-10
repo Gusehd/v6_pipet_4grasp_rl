@@ -258,6 +258,9 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                                    ("pose_click_max_mm", u.ck_pose_mm[ids] / (cn > 0)), ("pose_click_max_deg", u.ck_pose_deg[ids] / (cn > 0)), ("pose_click_in", u.ck_pose_in[ids] / cn),
                                    ("torque_three", u.ep_tau_j[ids][:, 8:].sum(-1)), ("torque_ti", u.ep_tau_j[ids][:, :8].sum(-1))):
                         rec.setdefault(kk, torch.full((N,), float("nan"), device=u.device))[ids] = vv
+                ep_t = (u.physics_dt * u.cfg.decimation * u.ep_steps[ids].clamp(min=1).float())[:, None]
+                rec.setdefault("tau_j", torch.full((N, 20), float("nan"), device=u.device))[ids] = u.ep_tau_j[ids]          # 2026-12-08 P4: 관절별 토크 합 [N·m·s]
+                rec.setdefault("cur_j_ma", torch.full((N, 20), float("nan"), device=u.device))[ids] = u.ep_tau_j[ids] / ep_t / 1.125 * 1e3   # 관절별 평균 |전류| [mA]
                 for k, v in u.dr.items():                                    # 도메인 랜덤화 값 (구간 나누기)
                     rec.setdefault("dr_" + k, torch.full((N,), float("nan"), device=u.device))[ids] = v[ids].float()
             orig(env_ids)
@@ -279,6 +282,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             tr_t3 = torch.full((T, N), float("nan"), device=u.device)       # 마지막 물리 step 의 3지 Σ|τ| [N·m]
             tr_wf = torch.full((T, N), float("nan"), device=u.device)       # H3 외란 힘 크기 [N] (H3 env 만, 나머지 nan)
             tr_wt = torch.full((T, N), float("nan"), device=u.device)       # H3 외란 토크 크기 [N·m]
+            # 2026-12-08 P4 영상용 (scripts/p4_render.py): 로봇 관절·피펫 자세 (env 원점 기준)·피펫 관절·촉각 0/1
+            org = u.scene.env_origins
+            tr_jq = torch.full((T, N, u.robot.data.joint_pos.torch.shape[1]), float("nan"), device=u.device)
+            tr_rp = torch.full((T, N, 7), float("nan"), device=u.device)
+            tr_pp = torch.full((T, N, 7), float("nan"), device=u.device)
+            tr_pj = torch.full((T, N, u.pip.data.joint_pos.torch.shape[1]), float("nan"), device=u.device)
+            tr_tc = torch.full((T, N, u.n_tact), float("nan"), device=u.device)
         obs = env.get_observations()
         with torch.inference_mode():
             for it in range(T):
@@ -299,6 +309,14 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                     tr_h3[it] = torch.where(live, u.heat3_acc, tr_h3[it])
                     t3 = u.robot.data.applied_torque.torch[:, u.hand_idx][:, 8:].abs().sum(-1)
                     tr_t3[it] = torch.where(live, t3, tr_t3[it])
+                    lv = live[:, None]
+                    tr_jq[it] = torch.where(lv, u.robot.data.joint_pos.torch, tr_jq[it])
+                    rp = u.robot.data.root_pose_w.torch.clone(); rp[:, :3] -= org
+                    pp = u.pip.data.root_pose_w.torch.clone(); pp[:, :3] -= org
+                    tr_rp[it] = torch.where(lv, rp, tr_rp[it])
+                    tr_pp[it] = torch.where(lv, pp, tr_pp[it])
+                    tr_pj[it] = torch.where(lv, u.pip.data.joint_pos.torch, tr_pj[it])
+                    tr_tc[it] = torch.where(lv, (obs["policy"][:, 80:80 + u.n_tact] > 0.5).float(), tr_tc[it])   # 정책이 보는 촉각 (0/1)
                     if hasattr(u, "w_force"):
                         tr_wf[it] = torch.where(live, u.w_force.norm(dim=-1), tr_wf[it])
                         tr_wt[it] = torch.where(live, u.w_torque.norm(dim=-1), tr_wt[it])
@@ -330,6 +348,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                      np.nanmedian(r["pose_click_max_mm"]), np.nanmedian(r["pose_click_max_deg"]), 100 * np.nanmean(r["pose_click_in"])))
             print("== 토크 합 (전 에피소드 평균) 3지 %.2f / 엄지·검지 %.2f N·m·s | 끝까지 놓치지 않음 %.1f %% | 버튼 성공 %.1f %%"
                   % (np.nanmean(r["torque_three"]), np.nanmean(r["torque_ti"]), 100 * (r["fail"] == 0).mean(), 100 * ok.mean()))
+        if "tau_j" in r:                                                     # 2026-12-08 P4: 손가락별 (엄지..소지) 토크 합·평균 전류 — 안 쓰는 손가락 확인
+            tj, cj = r["tau_j"].reshape(N, 5, 4), r["cur_j_ma"].reshape(N, 5, 4)
+            print("== 손가락별 (엄지/검지/중지/약지/소지) 토크 합 %s N·m·s | 관절 평균 전류 %s mA | 4지 (검지~소지) 토크 합 %.2f N·m·s, 전류 합 %.0f mA"
+                  % (" / ".join("%.2f" % x for x in np.nanmean(tj.sum(-1), 0)), " / ".join("%.0f" % x for x in np.nanmean(cj.mean(-1), 0)),
+                     np.nanmean(tj[:, 1:].sum((-1, -2))), np.nanmean(cj[:, 1:].sum((-1, -2)))))
         print("부드러움: 행동 변화율 %.4f (↓) | 행동 2 차 차분 %.4f (↓) | 손 관절 속도 %.3f rad/s (↓)" % (np.nanmean(r["action_rate"]), np.nanmean(r["action_acc"]), np.nanmean(r["joint_speed"])))
         pr = r["press_s"] > 0                                                # 딸깍 진단: 기준 깊이까지 눌린 에피소드에서 어떤 조건이 깨지나
         if pr.any():
@@ -356,6 +379,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         print("기록:", os.path.join(log_dir, "eval_%d%s.npz" % (N, ("_" + tag) if tag else "")))
         if rec_pose:
             out = os.path.join(log_dir, "pose_traj_%d%s.npz" % (N, ("_" + tag) if tag else ""))
+            nT = it + 1
+            np.savez_compressed(out.replace("pose_traj_", "p4_traj_"), jq=tr_jq[:nT].cpu().numpy(), rp=tr_rp[:nT].cpu().numpy(), pp=tr_pp[:nT].cpu().numpy(),
+                                pj=tr_pj[:nT].cpu().numpy(), tact=tr_tc[:nT].cpu().numpy(), btn=tr_b[:nT].cpu().numpy(), k=tr_k[:nT].cpu().numpy(),
+                                ff=tr_f[:nT].cpu().numpy(), p=tr_p[:nT].cpu().numpy(), q=tr_q[:nT].cpu().numpy(), success=r["success"], fail=r["fail"],
+                                n_policy=u.n_policy, step_dt=u.step_dt, pressed_m=u.click_cfg["pressed_m"], tp=u.pose_tp.expand(N, 3).cpu().numpy(), tq=u.pose_tq.expand(N, 4).cpu().numpy())
             np.savez_compressed(out, p=tr_p.cpu().numpy(), q=tr_q.cpu().numpy(), btn=tr_b.cpu().numpy(), k=tr_k.cpu().numpy(), n3=tr_c.cpu().numpy(), ff=tr_f.cpu().numpy(), h3=tr_h3.cpu().numpy(), t3=tr_t3.cpu().numpy(), wf=tr_wf.cpu().numpy(), wt=tr_wt.cpu().numpy(),
                                 success=r["success"], fail=r["fail"], n_policy=u.n_policy, k0=u._k0(), step_dt=u.step_dt,
                                 pressed_m=u.click_cfg["pressed_m"])

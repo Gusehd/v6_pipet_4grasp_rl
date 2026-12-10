@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>피펫 마지막 sprint 계획 — 4지 파지 + 엄지 누르기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: 실행 계획서. 결론(오늘 밤 무엇을 돌리나) 먼저
+   IDEA 1차 보고서와 같은 교통국 운행표: 초록 띠 안에 시간표
+   PICTURE 월 12:30 → 화 아침 시간축 위 작업 막대 (사람 작업 / GPU 두 줄)
+   COLOUR deep green #00463c 띠, 흰 바탕, lime #e6f5c8, coral #ff6f59 결정 지점
+   TYPE Inter Tight 700 + Inter / Noto Sans KR
+   LAYOUT 위: 제목·요약 + 시간표 전폭; 아래 절은 두 열, 폰에서는 한 열 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1512);--ink:light-dark(#12201c,#e3ece8);--mute:light-dark(#5a6b66,#94a8a1);--rule:light-dark(#dfe6e3,#24332e);--panel:light-dark(#f4f7f5,#13211d);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--b:light-dark(#00463c,#d7f0b0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.2vw,46px);text-wrap:balance;max-width:24ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px;text-wrap:balance}
+h3{font-size:18px;margin:20px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--g);color:#fff}
+.top .lead{color:#d6e9e2;font-size:17px;margin-top:14px;max-width:80ch}
+.top .meta{color:#a9cbc1;font-size:14px}
+.chain{list-style:none;padding:0;margin:22px 0 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:6px}
+.chain li{padding:10px 12px;border:1px solid #2b6b60;font-size:15px;color:#d6e9e2}
+.chain li span{display:block;font-weight:600;font-size:13px;color:#a9cbc1}
+.chain li.rl{background:#0d5d50;border-color:var(--lime);color:#fff}
+.chain li.rl span{color:var(--lime)}
+.gantt{border-top:1px solid #2b6b60;padding-top:12px}
+.gh{display:grid;grid-template-columns:7.5em minmax(0,1fr);font-size:13px;color:#a9cbc1}
+.axis{position:relative;height:22px}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:start;margin:8px 0}
+.row>b{font-size:14px;color:#d6e9e2;font-weight:500;padding-top:4px}
+.lane{position:relative;min-height:58px;background:repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px calc(100%/20))}
+.bar{position:absolute;padding:4px 6px;font-size:13px;line-height:1.25;overflow:hidden;border-radius:2px}
+.bar.h{background:#2b6b60;color:#fff}
+.bar.g1{background:var(--lime);color:#0b2a24}
+.bar.g2{background:#b6dca0;color:#0b2a24}
+.bar.ev{background:#ffffff;color:#0b2a24}
+.bar.d{background:var(--coral);color:#fff}
+.gnote{font-size:14px;color:#b9d6cd;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:15px;white-space:nowrap}
+nav.scroll a{color:var(--ink);text-decoration:none;flex:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+section.band{border-bottom:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute)}
+.ask{background:var(--panel);padding:14px 16px;margin-bottom:10px}
+.ask b{display:block;margin-bottom:4px}
+.dec li{margin-bottom:6px}
+.tag{display:inline-block;font-size:13px;padding:0 6px;border:1px solid var(--rule);margin-right:4px;white-space:nowrap}
+.tag.in{background:var(--g);color:#fff;border-color:var(--g)}
+.tag.later{color:var(--mute)}
+.tag.out{text-decoration:line-through;color:var(--mute)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 34px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--g);color:#fff;font-size:13px;display:grid;place-items:center}
+code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}.row,.gh{grid-template-columns:4.5em minmax(0,1fr)}.bar{font-size:12px;padding:3px 4px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<p class="meta">2026-12-08 · 강동현 담당 · 목요일 (12-10) 결과 확인 · 다음 주 WRFM v1 integration</p>
+<h1>4지로 쥐고, 엄지로 누른다</h1>
+<p class="lead">규칙 기반 오케스트레이터의 마지막 단계 '팁 버리기' 의 엄지 누르기를 RL 로 바꾼다. 그 앞은 모두 규칙대로 (팁은 잘 꽂혔다고 본다). 누르기 직전에서 시작해, 두 정책이 동시에 돈다: <b>4지 (검지·중지·약지·소지) 가 엄지의 반력을 버티며 전류를 아껴 쥐고</b>, <b>엄지는 누르기만</b>. 목표는 누르기 성공 95 % 이상.</p>
+<ol class="chain">
+<li><span>규칙</span>거치된 피펫 집기</li>
+<li><span>규칙</span>손 안에서 다시 쥐기</li>
+<li><span>규칙</span>팁 꽂기</li>
+<li><span>규칙</span>흡입·분주 (검지 버튼)</li>
+<li class="rl"><span>RL · 이번 과제</span>팁 버리기: 4지 파지 + 엄지 누르기</li>
+<li><span>규칙</span>피펫 거치</li>
+</ol>
+<div class="gantt">
+<div class="gh"><span></span><div class="axis"><span style="left:0%">화</span><span style="left:33%">수</span><span style="left:66%">목</span><span style="left:96%">→</span></div></div>
+<div class="row"><b>사람·코드</b><div class="lane">
+<div class="bar h" style="left:0;width:15%;top:2px">저장본 + 4지 env + 전류 항</div>
+<div class="bar h" style="left:33%;width:14%;top:2px">π4 평가·영상 / πT env</div>
+<div class="bar d" style="left:48%;width:14%;top:2px">실기 1: π4 + 규칙 엄지</div>
+<div class="bar d" style="left:66%;width:30%;top:2px">결과 확인 (회의) · 실기 2</div>
+</div></div>
+<div class="row"><b>GPU</b><div class="lane">
+<div class="bar g1" style="left:15%;width:18%;top:2px">π4 teacher (S1 ∥ S0)</div>
+<div class="bar g2" style="left:34%;width:14%;top:2px">πT (π4 고정)</div>
+<div class="bar ev" style="left:50%;width:16%;top:2px">체인 평가 → π4 재학습</div>
+</div></div>
+<p class="gnote">S1 = 보수적 촉각, S0 = 촉각 없음 (대조군). 실기 1 의 'π4 + 규칙 엄지' 는 그대로 대체안이 된다.</p>
+</div>
+</div></header>
+<nav class="scroll"><a href="#meet">회의록</a><a href="#def">문제 정의</a><a href="#pol">두 정책</a><a href="#order">학습 순서</a><a href="#metric">지표</a><a href="#gap">sim·실기 차이</a><a href="#regrasp">재파지 작업</a></nav>
+
+<section class="band" id="meet"><div class="wrap two">
+<div>
+<h2>회의록 요약 (12-07)</h2>
+<p>다음 주까지가 피펫 개발의 <b>마지막 sprint</b>. 다음 주에 모두의 솔루션을 integration 해 WRFM v1 (0호기) 로 마무리한다. 목표: 전류를 효율적으로 쓰며 subtask 를 완료할 수 있게 RL 이 제대로 파지하고, 여러 상황에 자율로 대처.</p>
+<table class="stack"><thead><tr><th>담당</th><th>할 일</th><th>기한</th></tr></thead><tbody>
+<tr><td data-l="담당">이승헌</td><td data-l="할 일">촉각 기반 캡 부착 agent (캡·비커 부재 시 탐색·사람 호출, 전동 드라이버 재활용 구조)</td><td data-l="기한">-</td></tr>
+<tr><td data-l="담당">이정연</td><td data-l="할 일">4지 파지 + 검지 누르기 RL (엄지 포함 파지, 전/후 시퀀스)</td><td data-l="기한">목 (12-10)</td></tr>
+<tr><td data-l="담당"><b>강동현</b></td><td data-l="할 일"><b>4지 파지 + 엄지 누르기 RL</b> (전류 효율, 엄지로 잘 누를 수 있게 파지, 전/후 시퀀스)</td><td data-l="기한">목 (12-10)</td></tr>
+<tr><td data-l="담당">모두</td><td data-l="할 일">integration, WRFM v1</td><td data-l="기한">다음 주</td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>다음 sprint</h3>
+<p>4지 파지 + 검지 드라이버 (이정연/이승헌), <b>재파지 논문 구현</b> (강동현/이정연).</p>
+<h3>남은 난제 (논문 주제)</h3>
+<ul class="dec"><li>손 기준 좌표계에서 피펫 자세를 파악해 대응하기</li><li>제대로 안 쥐었을 때 제대로 쥐게 하기</li></ul>
+<p class="note">→ 지금까지의 재파지 작업 (B′, 보수적 촉각, student) 이 그대로 이 주제다. 이번 주에는 멈추고 결과만 정리한다.</p>
+</div>
+</div></section>
+
+<section class="band" id="def"><div class="wrap two">
+<div>
+<h2>문제 정의: 규칙의 어디를 바꾸나</h2>
+<p>실기 오케스트레이터 <code>CES_2027/motion_sequence_vision.py</code> 의 <code>st_remove_tip</code>:</p>
+<ol class="steps">
+<li>손 <code>rdy_push_tip</code> (1.0 s) — 엄지 들고, <b>검지는 펴고</b>, 중지·약지·소지가 쥠</li>
+<li>팔 <code>remove_tip_down</code> 으로 내려감</li>
+<li>손 <code>push_tip</code> (0.5 s, <b>엄지만 800 mA</b>) → 1.5 s 대기</li>
+<li>판정: 엄지 J2 ≥ 58° = 버튼 끝까지 = 팁 빠짐. 아니면 다시 누름 (3 번 뒤 사람 확인)</li>
+<li>손 <code>rdy_push_tip</code> (300 mA), 팔 올라감</li>
+</ol>
+</div>
+<div>
+<h3>바꾸는 것</h3>
+<p>지금 규칙은 검지를 펴고 <b>3지</b> 로 쥔다. 이번 과제는 <b>검지까지 4지</b> 로 쥐고, 3 → 5 의 엄지 동작 (누르기 전·누르기·누른 뒤) 을 정책이 한다.</p>
+<h3>sim 에서의 시작 상태</h3>
+<p>sim 기준 동작 R14 에도 같은 <code>rdy_push_tip → push_tip</code> 이 있다. 누르기 준비 자세 도착 = 26.2 s (step 564). 규칙 동작으로 여기까지 진행한 상태를 저장본으로 만들어 매 에피소드 여기서 시작한다 — <b>들고 있는, 누르기 직전</b>.</p>
+</div>
+</div></section>
+
+<section class="band" id="pol"><div class="wrap">
+<h2>두 정책이 동시에 돈다</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>정책</th><th>관절</th><th>하는 일</th><th>보상 핵심</th></tr></thead><tbody>
+<tr><td data-l="정책"><b>π4</b> 4지 파지</td><td data-l="관절">검지·중지·약지·소지 16</td><td data-l="하는 일">엄지가 누르는 자기 반력과 외력을 버티며 피펫 자세 유지. 재파지가 아니라 <b>파지</b></td><td data-l="보상">자세 유지, 놓침·기울어짐 벌점, <b>전류 효율 항 (처음부터)</b></td></tr>
+<tr><td data-l="정책"><b>πT</b> 엄지 누르기</td><td data-l="관절">엄지 4</td><td data-l="하는 일">버튼으로 다가가 → 누르고 → 돌아옴</td><td data-l="보상">버튼 끝까지 눌림 (실기 판정 J2 ≥ 58° / sim 버튼 stroke), 피펫 덜 흔들기, 전류</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="order"><div class="wrap two">
+<div>
+<h2>학습 순서: 번갈아 가며</h2>
+<ol class="steps">
+<li><b>π4 먼저.</b> 엄지는 기준 모션 그대로 (<code>rdy_push_tip → push_tip 800 mA → rdy_push_tip</code>). 그 반력을 버티는 4지 파지. 전류 효율 항을 처음부터.</li>
+<li><b>πT.</b> 학습된 π4 를 고정하고 같은 시작 상태 위에서 엄지로 잘 누르게.</li>
+<li><b>체인 평가.</b> π4 + πT 동시에 돌려 누르기 성공률.</li>
+<li>95 % 미만이면 <b>πT 고정, π4 재학습</b> → 다시 πT … 번갈아.</li>
+</ol>
+<p><b>목표: 누르기 성공 95 % 이상</b> (sim, 결정적 정책, 마지막 checkpoint, 1000 에피소드 이상) + 전류 효율 + 실기 확인.</p>
+</div>
+<div>
+<h3>예상되는 것</h3>
+<div class="ask"><b>어떤 손가락은 안 쓸 수 있다</b>전류 항이 있으면 더 그럴 것이다. 손가락별 접촉력·전류를 지표로 보고, 결과를 보고 정한다 (막을지, 받아들일지).</div>
+<div class="ask"><b>sim 전류 ≠ 실기 전류</b>앞 과제: 실기 3지 토크 = sim 의 3.7 배. 전류 효율은 수요일 실기 전류로 확인한 것만 믿는다.</div>
+<div class="ask"><b>넘겨받는 지점</b>앞 과제에서 가장 위험했다. 시작 상태 (규칙 끝) 를 실기와 sim 에서 같게 — 저장본에 위치·자세 랜덤화를 넣는다.</div>
+</div>
+</div></section>
+
+<section class="band" id="metric"><div class="wrap two">
+<div>
+<h2>평가 지표</h2>
+<ol class="steps">
+<li>누르기 성공률 (버튼 끝까지, 1 회 누름 안에) — 1 순위</li>
+<li>놓침·기울어짐 실패율, 누르는 동안 피펫 자세 변화 (mm, deg)</li>
+<li>4지 전류 합·최대 (sim → 실기 확인)</li>
+<li>손가락별 접촉력·전류 (안 쓰는 손가락)</li>
+<li>누르는 시간, 누른 뒤 돌아옴</li>
+</ol>
+</div>
+<div>
+<h3>촉각</h3>
+<p>회사 방향대로 관측에 넣되 이번에 만든 <b>보수적 촉각</b> (패드 중앙 + 수직 힘). 앞 과제에서 실기 압력은 쥐는 동안 대부분 문턱 아래였으므로 <b>촉각 없는 대조군 (S0)</b> 도 같이 학습해 목요일에 둘 다 가져간다.</p>
+<h3>배포</h3>
+<p>π4·πT 둘 다 실기에서 아는 관측만 (관절 이력·촉각). 앞 과제 <code>pipet_rl_deploy/</code>, <code>export_deploy_bundle.py --check</code>.</p>
+</div>
+</div></section>
+
+<section class="band" id="gap"><div class="wrap">
+<h2>sim 과 실기의 차이 (가정, 확인 필요)</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>항목</th><th>실기</th><th>sim (지금)</th><th>대응</th></tr></thead><tbody>
+<tr><td data-l="항목">팔 자세</td><td data-l="실기"><code>remove_tip_down</code> (팁 버리는 곳, 손목 원래 방향)</td><td data-l="sim">R14: 들어 올린 자세 근처</td><td data-l="대응">중력 방향이 다르면 sim 팔 자세를 실기에 맞춘다</td></tr>
+<tr><td data-l="항목">팁</td><td data-l="실기">팁을 밀어내는 힘이 더해짐</td><td data-l="sim">팁 없음, 버튼 스프링만</td><td data-l="대응">버튼 강성 랜덤화 (<code>dr_btn_k</code>) 넓게</td></tr>
+<tr><td data-l="항목">성공 판정</td><td data-l="실기">엄지 J2 ≥ 58°</td><td data-l="sim">버튼 stroke</td><td data-l="대응">둘 다 기록해 맞춘다</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="regrasp"><div class="wrap two">
+<div>
+<h2>재파지 작업은 다음 sprint 논문으로</h2>
+<table class="stack"><thead><tr><th>결과</th><th>값</th></tr></thead><tbody>
+<tr><td data-l="결과">B′ 재파지 5지 + 규칙 떼기 (보수적 촉각)</td><td data-l="값">5 mm 성공 92.6 %</td></tr>
+<tr><td data-l="결과">skill 2 3지 버티기 (꽂기 최대 15 N)</td><td data-l="값">1 mm 안 66 %</td></tr>
+<tr><td data-l="결과">student S1 / S0</td><td data-l="값">12-08 새벽 끝, 정리 문서로</td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>이번 과제에 쓰는 것</h3>
+<p>skill 2 의 외력을 노즐 끝에 거는 방법과 버티기 지표, 보수적 촉각, RMA student 연결, 밤 체인 스크립트.</p>
+</div>
+</div></section>
+</body>
+</html>

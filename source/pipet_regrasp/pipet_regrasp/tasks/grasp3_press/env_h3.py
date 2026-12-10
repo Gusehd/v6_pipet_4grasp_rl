@@ -46,8 +46,9 @@ class Grasp3PressH3Env(Grasp3PressEnv):
         on = (torch.rand(n, device=self.device) < c.h3_on_prob).float()[:, None]
         d = torch.nn.functional.normalize(torch.randn(n, 3, device=self.device), dim=-1)
         dt = torch.nn.functional.normalize(torch.randn(n, 3, device=self.device), dim=-1)
-        self.w_force[ids] = on * d * torch.rand(n, 1, device=self.device) * c.h3_force_n
-        self.w_torque[ids] = on * dt * torch.rand(n, 1, device=self.device) * c.h3_torque_nm
+        lv = getattr(self, "f_level", 1.0)                              # P4G_d (12-10): 외력 커리큘럼 배율을 몸통 외란에도 (P4F 계열만 f_level 이 있다)
+        self.w_force[ids] = on * d * torch.rand(n, 1, device=self.device) * c.h3_force_n * lv
+        self.w_torque[ids] = on * dt * torch.rand(n, 1, device=self.device) * c.h3_torque_nm * lv
 
     def _apply_wrench(self):
         self.pip.permanent_wrench_composer.set_forces_and_torques_index(
@@ -72,8 +73,8 @@ class Grasp3PressH3Env(Grasp3PressEnv):
             for key in ("policy", "critic", "teacher"):
                 o = obs[key]
                 o[f, 60:80] = self.snap["tau_obs"][i]
-                if key != "teacher":
-                    o[f, 80:80 + self.n_tact] = self.snap["tact_obs"][i]
+                if key != "teacher":                                     # 보수적 촉각 (2026-12-07): 저장본 값은 net 모델이라 쓰지 않고 0 (재기 전)
+                    o[f, 80:80 + self.n_tact] = 0.0 if getattr(self, "tact_cons", False) else self.snap["tact_obs"][i]
             self.fresh[:] = False
         return obs
 
@@ -114,6 +115,9 @@ class Grasp3PressH3Env(Grasp3PressEnv):
         self.pip.write_joint_velocity_to_sim_index(velocity=S["pip_joint_vel"][j], env_ids=ids)
         for k in SNAP_BUF:
             getattr(self, k)[ids] = S[k][j]
+        if getattr(self, "tact_cons", False):                            # 저장본의 촉각 EMA·이력은 net 모델 값 -> 0 에서 시작
+            self.tact_ema[ids] = 0.0
+            self.hist[ids, :, 40:40 + self.n_tact] = 0.0
         self.relax_done[ids] = True
         for k in self.dr:
             if k == "delay":                                             # 2026-12-03: 관측 지연은 저장본 값 (저장 때 0) 이 아니라 지금 설정으로 뽑은 값을 둔다 (전에는 지연 1 평가가 지연 0 과 같았다)

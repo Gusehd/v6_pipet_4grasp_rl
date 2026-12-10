@@ -52,6 +52,10 @@ class Grasp3PressEnv(DirectRLEnv):
         dev, N = self.device, self.num_envs
         self.demo = Demo()
         self.click_cfg = load_click_cfg()
+        for k in ("max_slip_mm", "max_slip_deg"):                    # P4G_b (12-09): 성공 밀림 기준을 cfg 에서 덮어씀 (기본 None = 파일 값)
+            v = getattr(cfg, "succ_" + k, None)
+            if v is not None:
+                self.click_cfg[k] = v
         self.robot, self.pip, self.contact = self.scene["robot"], self.scene["pipette"], self.scene["hand_contact"]
         names = self.robot.joint_names
         self.arm_idx = [names.index(n) for n in ARM_DOFS]
@@ -93,12 +97,25 @@ class Grasp3PressEnv(DirectRLEnv):
         # 촉각 랜덤화 (2026-11-29 밤, env_cfg dr_tact_scale / dr_tact_drop): env·채널마다 문턱 배율 (log 균등), 채널 끊김 (늘 0). reset 때 뽑음
         self.tact_mult = torch.ones(self.num_envs, len(self.cs_sensor), device=dev)
         self.tact_keep = torch.ones(self.num_envs, len(self.cs_sensor), device=dev)
+        # 보수적 촉각 (2026-12-07, env_cfg tactile_model): 피펫 접촉점·법선 힘을 센서 body 좌표로 보고 패드 중앙·수직만 센다 (pipet_regrasp.tactile_pads)
+        self.tact_cons = getattr(cfg, "tactile_model", "net") == "conservative"
+        if self.tact_cons:
+            from pipet_regrasp.tactile_pads import cos_cone, tensors
+            self._pad_c, self._pad_u, self._pad_v, self._pad_h, self._pad_n = tensors(dev)
+            self._pad_cos = cos_cone(cfg.tact_cone_deg)
+            self._pc_tact = [self.scene["pc_" + n] for n in tact_names]
         self.click_j = [HAND_DOFS.index(j) for j in self.click_cfg["click_joints"]]
-        self.act_sl = slice(0, 8) if cfg.act_ti_only else (slice(8, 20) if cfg.act_three_only else slice(0, 20))     # 정책 행동이 닿는 손 관절 (관측의 직전 행동, 변화율 평균)
+        self.act_sl = slice(0, 4) if cfg.act_thumb_only else slice(0, 8) if cfg.act_ti_only else (slice(8, 20) if cfg.act_three_only else (slice(4, 20) if cfg.act_four_only else slice(0, 20)))     # 정책 행동이 닿는 손 관절 (관측의 직전 행동, 변화율 평균)
         assert not cfg.act_three_only or cfg.policy_fingers == "three", "act_three_only 는 policy_fingers='three' 와 같이 쓴다"
+        assert not cfg.act_four_only or cfg.policy_fingers == "four", "act_four_only 는 policy_fingers='four' 와 같이 쓴다"
+        self.t3_j0 = 4 if cfg.policy_fingers == "four" else 8                # torque3 벌점·heat3 지표의 관절 = 정책 손가락 (4지면 검지부터)
+        self.t3_sl = slice(0, 4) if cfg.act_thumb_only else slice(self.t3_j0, 20)   # πT: 엄지 4 관절
         self.heat_j = list(range(8, 20)) if cfg.rewards.heat_fingers == "three" else list(range(20))
         print("[reward] 보상 설계 %s: %s" % (cfg.rewards.name or "(이름 없음)", ", ".join(reward_terms(cfg.rewards))))
 
+        self._rscale = torch.ones(20, device=dev)
+        self._rscale[4:8] = cfg.residual_index_scale
+        self._rscale[0:4] = cfg.residual_thumb_scale
         self.lower = torch.tensor(self.demo.lower, dtype=torch.float32, device=dev)
         self.upper = torch.tensor(self.demo.upper, dtype=torch.float32, device=dev)
         hc = SIM["hand"]
@@ -201,6 +218,10 @@ class Grasp3PressEnv(DirectRLEnv):
         self.has_pose_target = cfg.pose_target_p is not None
         self.pose_tp = torch.tensor(cfg.pose_target_p or (0.0, 0.0, 0.0), dtype=torch.float32, device=dev)
         self.pose_tq = torch.tensor(cfg.pose_target_q or (0.0, 0.0, 0.0, 1.0), dtype=torch.float32, device=dev)
+        if getattr(cfg, "pose_from_start", False):                     # P4 (2026-12-08): 정답 = env 마다 에피소드 시작 뒤 첫 step 의 손 안 피펫 자세 (파지 유지, 재파지 아님)
+            self.pose_tp = self.pose_tp.expand(N, 3).clone()
+            self.pose_tq = self.pose_tq.expand(N, 4).clone()
+            self.pose_need = torch.ones(N, dtype=torch.bool, device=dev)
         self.pose_k0 = int(round((cfg.t_approach_s + cfg.pose_from_s) / self.step_dt))   # 이 정책 step 부터 오차를 보상·지표에 넣는다
         self.pose_err_mm = torch.full((N,), float("nan"), device=dev)
         self.pose_err_deg = torch.full((N,), float("nan"), device=dev)
@@ -429,13 +450,36 @@ class Grasp3PressEnv(DirectRLEnv):
             return (self.n_close + self.n_lift) // self.cfg.decimation
         return self.n_app // self.cfg.decimation if (self.n_app and not self.cfg.approach_free) else 0
 
+    def tact_force_conservative(self):
+        """보수적 촉각 힘 (N, 18): 피펫 접촉이 패드 중앙 (정규화 반지름 < tact_r_frac) 이고 법선이 패드 법선 tact_cone_deg 안이면 그 수직 성분, 아니면 0.
+        중앙 근처 (tact_r_frac ~ tact_near_frac) 는 확률 tact_near_p 로 넣는다 (실기에서만 켜지는 경우 대비). 접촉점 = 필터 몸체별 평균을 힘으로 가중."""
+        from isaaclab.utils.math import quat_apply_inverse
+        c = self.cfg
+        fm = torch.stack([s.data.force_matrix_w.torch[:, 0] for s in self._pc_tact], 1)      # (N, 18, M, 3)
+        cp = torch.stack([s.data.contact_pos_w.torch[:, 0] for s in self._pc_tact], 1)       # (N, 18, M, 3), 없으면 nan
+        bp = torch.stack([s.data.pos_w.torch[:, 0] for s in self._pc_tact], 1)               # (N, 18, 3)
+        bq = torch.stack([s.data.quat_w.torch[:, 0] for s in self._pc_tact], 1)              # (N, 18, 4)
+        w = fm.norm(dim=-1)
+        ws = w.sum(-1)
+        pw = (torch.nan_to_num(cp) * w[..., None]).sum(2) / ws[..., None].clamp(min=1e-9)
+        n, k = bp.shape[:2]
+        pl = quat_apply_inverse(bq.reshape(-1, 4), (pw - bp).reshape(-1, 3)).reshape(n, k, 3) - self._pad_c
+        fl = quat_apply_inverse(bq.reshape(-1, 4), fm.sum(2).reshape(-1, 3)).reshape(n, k, 3)
+        ar = torch.arange(k, device=self.device)
+        rho = torch.sqrt((pl[:, ar, self._pad_u] / self._pad_h[:, 0]).square() + (pl[:, ar, self._pad_v] / self._pad_h[:, 1]).square())
+        fn = (fl * self._pad_n).sum(-1)
+        cos = fn / fl.norm(dim=-1).clamp(min=1e-9)
+        near = (rho >= c.tact_r_frac) & (rho < c.tact_near_frac) & (torch.rand_like(rho) < c.tact_near_p)
+        ok = (ws > 1e-6) & torch.isfinite(rho) & ((rho < c.tact_r_frac) | near) & (cos > self._pad_cos)
+        return torch.where(ok, fn.clamp(min=0.0), torch.zeros_like(fn))
+
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         a = actions.clamp(-1.0, 1.0)
         if self.cfg.warp_max > 0:
             # 빨리 감기 (2026-11-24 사용자: 들어 올린 뒤 최대한 빨리 누르는 것이 목표 - 기준 동작의 중간 절차를 다 따라가지 않아도 되게).
             # 행동 21 번째 w (0 이하 = 기준 속도) 만큼 이번 step 에 참조 동작의 시각을 round(w x warp_max) step 더 넘긴다 (들기가 끝난 뒤 ~ 딸깍 전).
             # 에피소드 시각 (episode_length_buf) 자체를 넘기므로 참조 자세·전류·진행도·딸깍 시작이 모두 같이 당겨진다. 행동 0 이면 기준 동작 그대로
-            n_a = 12 if (self.cfg.act_three_only and a.shape[1] < 20) else 20      # 3지만이면 행동 12 (+ 빨리 감기 1)
+            n_a = 12 if (self.cfg.act_three_only and a.shape[1] < 20) else (16 if (self.cfg.act_four_only and a.shape[1] < 20) else 20)      # 3지만이면 행동 12 (+ 빨리 감기 1)
             w = a[:, n_a] if a.shape[1] > n_a else torch.zeros_like(a[:, 0])
             a = a[:, :n_a]
             kk = self.episode_length_buf
@@ -447,6 +491,11 @@ class Grasp3PressEnv(DirectRLEnv):
             self.ep_warp += (self.episode_length_buf - self.k_before).float()
         if self.cfg.act_three_only and a.shape[1] == 12:                 # O2: 행동 12 개 = 중지·약지·소지 관절 (손 관절 8-19). 20 개가 들어오면 (행동 0 시험 스크립트) 그대로
             a = torch.cat([torch.zeros_like(a[:, :8]), a], dim=-1)
+        if self.cfg.act_four_only and a.shape[1] == 16:                  # P4: 행동 16 개 = 검지~소지 (손 관절 4-19)
+            a = torch.cat([torch.zeros_like(a[:, :4]), a], dim=-1)
+        if self.cfg.policy_fingers == "four" and not self.cfg.pt_pit:    # P4 (2026-12-08): 엄지만 기준 동작 (규칙 누르기) 그대로. P4R 은 고정 πT 가 엄지
+            a = a.clone()
+            a[:, :4] = 0.0
         if self.cfg.policy_fingers == "three":                           # O 계열: 엄지·검지는 티칭 동작 (참조) 그대로
             a = a.clone()
             a[:, :8] = 0.0
@@ -491,6 +540,8 @@ class Grasp3PressEnv(DirectRLEnv):
                 rmax = torch.where(k + 1 <= k0, 0.0, 1.0)[:, None] * rmax
             elif self.n_app and not self.cfg.approach_free:             # 내려오는 동안은 참조 (ready) 그대로
                 rmax = torch.where((k + 1) * self.cfg.decimation <= self.n_app, 0.0, 1.0)[:, None] * rmax
+            if self.cfg.residual_index_scale != 1.0 or self.cfg.residual_thumb_scale != 1.0:
+                rmax = rmax * self._rscale
             tgt = ref + a * rmax
         else:
             tgt = self.hand_target + a * self.cfg.delta_max_rad
@@ -584,13 +635,14 @@ class Grasp3PressEnv(DirectRLEnv):
         tau = self.robot.data.applied_torque.torch[:, self.hand_idx] / self.cfg.tau_ref_nm
         t2 = tau.square()
         self.heat_acc += t2[:, self.heat_j].mean(-1) / self.cfg.decimation
-        self.heat3_acc += t2[:, 8:].mean(-1) / self.cfg.decimation
+        self.heat3_acc += t2[:, self.t3_sl].mean(-1) / self.cfg.decimation
         per_f = torch.stack([t2[:, f * 4:(f + 1) * 4].sum(-1) for f in range(5)], dim=-1)
         self.spread_acc += per_f.var(dim=-1) / self.cfg.decimation
         self.spread3_acc += per_f[:, 2:].var(dim=-1) / self.cfg.decimation   # 중지·약지·소지 3 손가락끼리만 (H1b)
         self.ep_spread3 += per_f[:, 2:].var(dim=-1) / self.cfg.decimation
         self.tau_abs_acc += tau.abs().sum(-1) * self.cfg.tau_ref_nm / self.cfg.decimation
-        self.tact_ema += self.tact_alpha * (self.contact.data.net_forces_w.torch.norm(dim=-1)[:, self.cs_sensor] - self.tact_ema)
+        f_t = self.tact_force_conservative() if self.tact_cons else self.contact.data.net_forces_w.torch.norm(dim=-1)[:, self.cs_sensor]
+        self.tact_ema += self.tact_alpha * (f_t - self.tact_ema)
         # 최종 비교 지표 (2026-11-20 사용자): 에피소드 토크 합 Σ_t Σ_j |τ_j| dt [N·m·s], 관절별 |τ| 최대 (피크) [N·m]
         tau_nm = tau.abs() * self.cfg.tau_ref_nm
         self.ep_tau_sum += tau_nm.sum(-1) * self.physics_dt
@@ -613,6 +665,9 @@ class Grasp3PressEnv(DirectRLEnv):
         del dq
         n3 = (self.finger_force()[:, THREE] > c["contact_threshold_n"]).sum(-1)
         pr = m & (btn >= c["pressed_m"])
+        no_btn = getattr(self.cfg, "succ_no_button", False)              # P4G (2026-12-09): 버튼 깊이 대신 '외력이 다 걸린 동안' 을 판정 구간으로
+        if no_btn:
+            pr = m & getattr(self, "press_gate", torch.ones_like(m))
         self.ck_slip_mm = torch.where(pr, torch.max(self.ck_slip_mm, slip_mm), self.ck_slip_mm)
         self.ck_slip_deg = torch.where(pr, torch.max(self.ck_slip_deg, slip_deg), self.ck_slip_deg)
         self.ck_n3_min = torch.where(pr, torch.min(self.ck_n3_min, n3.float()), self.ck_n3_min)
@@ -621,6 +676,8 @@ class Grasp3PressEnv(DirectRLEnv):
             & (n3 >= c["min_three_contacts"]) & (self.click_btn0 < c.get("max_button0_frac", 0.5) * c["pressed_m"])
         if self.cfg.succ_depth_only:                                     # H2: 깊이만 (6DoF 는 π3 몫)
             ok = (btn >= c["pressed_m"]) & (self.click_btn0 < c.get("max_button0_frac", 0.5) * c["pressed_m"])
+        if no_btn:                                                       # 성공 = 외력이 다 걸린 동안 밀림 < 5 mm·5° + 3지 접촉 (버튼 깊이 안 봄: 시뮬 버튼 모델이 실기와 달라서, P0-a)
+            ok = pr & (slip_mm < c["max_slip_mm"]) & (slip_deg < c["max_slip_deg"]) & (n3 >= c["min_three_contacts"])
         if getattr(self.cfg, "h2_thumb_only", False):                    # H2t (2026-12-01 사용자): 엄지로 눌러야 성공, 검지는 받치기만
             ok = ok & self.thumb_press_gate()
         self.ck_now_slip = torch.where(m, 0.5 * (slip_mm / c["max_slip_mm"] + slip_deg / c["max_slip_deg"]), torch.zeros_like(slip_mm))
@@ -732,6 +789,11 @@ class Grasp3PressEnv(DirectRLEnv):
     def _pose_update(self, rp, rq):
         """정답 6DoF 대비 오차 (위치 mm, 자세 deg = 두 쿼터니언 사이 회전각) 와 에피소드 지표. pose 구간 = pose_k0 뒤, 에피소드가 이어지는 동안."""
         c = self.cfg
+        if getattr(c, "pose_from_start", False):
+            nw = self.pose_need
+            if bool(nw.any()):
+                self.pose_tp[nw], self.pose_tq[nw] = rp[nw], rq[nw]
+                self.pose_need[nw] = False
         self.pose_err_mm = (rp - self.pose_tp).norm(dim=-1) * 1e3
         dot = (rq * self.pose_tq).sum(-1).abs().clamp(max=1.0)
         self.pose_err_deg = torch.rad2deg(2.0 * torch.acos(dot))
@@ -944,6 +1006,8 @@ class Grasp3PressEnv(DirectRLEnv):
         self.force_over[ids] = 0.0
         self.z0[ids] = self.pip.data.default_root_pose.torch[ids, 2]
         self.success[ids] = False
+        if hasattr(self, "pose_need"):
+            self.pose_need[ids] = True
         self.success_deg[ids] = float("nan")
         self.btn_max[ids] = 0.0
         self.click_k[ids] = 0

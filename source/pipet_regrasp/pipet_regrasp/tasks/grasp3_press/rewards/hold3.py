@@ -276,3 +276,142 @@ class H3TRewards(RewardsCfg):
     pose_coarse: float = 4.0
     w_inhand_vel: float = 0.05
     torque3_lambda: float = 1.0
+
+
+@configclass
+class P4Rewards(RewardsCfg):
+    """P4 = π4 '4지 파지' (2026-12-08 사용자, docs/plan_sprint3_1208.md): 엄지는 규칙 (rdy_push_tip -> push_tip 800 mA) 대로 누르고,
+    검지·중지·약지·소지 16 관절이 그 반력 + 외란을 버티며 피펫을 잡는다. 목표 1 순위 = 누르기 성공 (규칙 엄지로 버튼 끝까지).
+    H3T (6DoF 정답 + 손 안 흔들림 + 토크 제곱) 에 누르기 성공 항을 더했다:
+      - 딸깍 판정 (ck_now_ok: 눌림·유지·쥠) 이 맞는 딸깍 구간 step 마다 +0.5, 끝에서 성공이면 +20
+      - 토크 제곱 벌점은 정책 4지 16 관절 (env.t3_j0 = 4, 전류 효율 — 회의 조건이라 처음부터)"""
+    name: str = "P4"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 0.5
+
+
+@configclass
+class PTRewards(RewardsCfg):
+    """PT = πT '엄지 누르기' (2026-12-08): 고정 π4 (4지) 위에서 엄지 4 관절이 이젝터를 끝까지 누른다. H2t 처럼 접근·깊이 shaping + 성공.
+      - 엄지 끝 ↔ 이젝터 누르는 점 거리 커널 (3 cm 눈금) 매 step 최대 0.5
+      - 딸깍 구간 버튼 깊이 / 10 mm 매 step 최대 1, 딸깍 판정 (눌림·밀림 < 5 mm/5°·3지 접촉) 이 맞으면 +1, 끝에 성공 +20
+      - 대기 구간에 미리 누르면 −0.5 x 깊이 (미리 눌린 버튼은 성공 판정에서 빠진다), 밀림 −0.25, 엄지 토크 제곱 −0.2 (전류)"""
+    name: str = "PT"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_click_ok: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.25
+    torque3_lambda: float = 0.2
+
+
+@configclass
+class P4RRewards(RewardsCfg):
+    """P4R = π4 재학습 (고정 πT 엄지): P4 + 딸깍 밀림 벌점 −0.5 x (밀림 mm/5 + deg/5)/2 (πT 가 누르면 피펫이 9 mm 밀렸다)."""
+    name: str = "P4R"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 0.5
+    w_click_slip: float = 0.5
+
+
+@configclass
+class J20Rewards(RewardsCfg):
+    """J20 = 20 관절 한 정책: P4 (자세 유지·딸깍 판정·성공·4지 토크) + 엄지 접근 0.5 (3 cm) + 깊이 1.0 + 미리 누르기 −0.5 + 밀림 −0.25."""
+    name: str = "J20"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 0.5
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.25
+
+
+@configclass
+class P4FRewards(RewardsCfg):
+    """P4F = 4지 π4 버튼 외력 버티기 (2026-12-09 사용자): P4R 과 같은 자세·딸깍 판정·밀림·성공, 토크 제곱 대신 4지 전류 합 [A] 벌점 −0.5 x Σ|I|."""
+    name: str = "P4F"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    w_cur4: float = 0.5
+    w_click_ok: float = 0.5
+    w_click_slip: float = 0.5
+    fail_remaining_per_step: float = 0.0   # P4F_c 부터 3.0 (CLI)
+
+
+@configclass
+class P4GRewards(RewardsCfg):
+    """P4G (2026-12-09 새 sprint): P4F (P4F_f 설정) + 라그랑주 열 제약 (heat4), 선형 전류 벌점 cur4 끔."""
+    name: str = "P4G"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    w_heat4: float = 1.0
+    w_click_ok: float = 0.5
+    w_click_slip: float = 0.2
+    click_slip_clamp: float = 15.0
+    fail_remaining_per_step: float = 4.0
+
+
+@configclass
+class P4GcRewards(RewardsCfg):
+    """P4G_c (2026-12-09 22:40, 사용자: 외력을 잘 견디는 것이 목표). P4G 에서 열 끔, 외력 동안 밀림 보상을 키움."""
+    name: str = "P4Gc"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    w_click_ok: float = 1.0
+    w_click_slip: float = 1.0
+    w_click_hold6: float = 1.0
+    click_slip_clamp: float = 15.0
+    fail_remaining_per_step: float = 4.0

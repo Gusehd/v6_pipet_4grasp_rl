@@ -473,7 +473,8 @@ gym.register(
     },
 )
 
-for _id, _cfg in (("Pipet-Regrasp-G1-Direct-v0", "RegraspEnvCfg"), ("Pipet-Regrasp-G1All-Direct-v0", "RegraspAllEnvCfg")):   # 2026-12-04 재파지: 3지 / 손 전체
+for _id, _cfg in (("Pipet-Regrasp-G1-Direct-v0", "RegraspEnvCfg"), ("Pipet-Regrasp-G1All-Direct-v0", "RegraspAllEnvCfg"),
+                   ("Pipet-Regrasp-G2All-Direct-v0", "RegraspAllConsEnvCfg")):   # 2026-12-07: 보수적 촉각 B′   # 2026-12-04 재파지: 3지 / 손 전체
     gym.register(
         id=_id,
         entry_point=f"{__name__}.env_regrasp:RegraspEnv",
@@ -482,8 +483,20 @@ for _id, _cfg in (("Pipet-Regrasp-G1-Direct-v0", "RegraspEnvCfg"), ("Pipet-Regra
             "env_cfg_entry_point": f"{__name__}.regrasp_cfg:{_cfg}",
             "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
             "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
+            "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaAdaptRunnerCfg",
         },
     )
+
+gym.register(   # 2026-12-07: skill 2 3지 파지 유지 (외력)
+    id="Pipet-Hold3-S1-Direct-v0",
+    entry_point=f"{__name__}.env_hold3:Hold3Env",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.regrasp_cfg:Hold3EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RegraspRmaPPORunnerCfg",
+    },
+)
 
 gym.register(   # 2026-12-04: 규칙 기반 전체 동작 (집기 ~ 팁 위에서 원 그리기 ~ 올라오기), 정책 없음
     id="Pipet-Insert-Rule-Direct-v0",
@@ -492,5 +505,107 @@ gym.register(   # 2026-12-04: 규칙 기반 전체 동작 (집기 ~ 팁 위에�
     kwargs={
         "env_cfg_entry_point": f"{__name__}.regrasp_cfg:Grasp3PressInsertEnvCfg",
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+    },
+)
+
+# P4 (2026-12-08, 마지막 sprint): π4 4지 파지 (검지~소지 16) + 규칙 엄지 누르기, 시작 = 규칙 동작 누르기 준비 자세 (step 564)
+gym.register(
+    id="Pipet-Grasp4Press-P4-Direct-v0",
+    entry_point=f"{__name__}.env_h3:Grasp3PressH3Env",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+# πT (2026-12-08): 엄지 4 관절 누르기, 4지 = env 안의 고정 π4 (P4_S1). 시작 = P4 와 같은 step 564 저장본
+gym.register(
+    id="Pipet-Grasp4Press-PT-Direct-v0",
+    entry_point=f"{__name__}.env_pt:Grasp4PressPTEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressPTEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+# P4R (2026-12-08): π4 재학습, 엄지 = 고정 πT
+gym.register(
+    id="Pipet-Grasp4Press-P4R-Direct-v0",
+    entry_point=f"{__name__}.env_pt:Grasp4PressP4REnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4REnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+# J20 (2026-12-08): 엄지 + 4지 20 관절 한 정책 (대조)
+gym.register(
+    id="Pipet-Grasp4Press-J20-Direct-v0",
+    entry_point=f"{__name__}.env_h3:Grasp3PressH3Env",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressJ20EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4F-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4FEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4G-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4GEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Gb-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4GbEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Gc-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4GcEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
     },
 )

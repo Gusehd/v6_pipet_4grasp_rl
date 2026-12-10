@@ -13,10 +13,14 @@ parser.add_argument("--checkpoint", default=None)
 parser.add_argument("--r", type=float, nargs="*", default=[5.0], help="목표 반경 [mm] (여러 개면 차례로)")
 parser.add_argument("--rounds", type=int, default=1)
 parser.add_argument("--traj", default=None, help="첫 반경의 궤적을 npz 로 (영상용)")
+parser.add_argument("--agent", default="rsl_rl_rma_cfg_entry_point", help="student 는 rsl_rl_rma_adapt_cfg_entry_point")
+parser.add_argument("--set", nargs="*", default=[], help="env 설정 덮어쓰기 key=value (예: dr_tact_drop=1.0)")
 parser.add_argument("--seed", type=int, default=0)
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 app = AppLauncher(args).app
+
+import os  # noqa: E402
 
 import gymnasium as gym  # noqa: E402
 import numpy as np  # noqa: E402
@@ -32,11 +36,28 @@ from pipet_regrasp.rl.train_eval import eval_episode  # noqa: E402
 def main():
     cfg = parse_env_cfg(args.task, device=args.device, num_envs=args.num_envs)
     cfg.seed = args.seed
+    if args.checkpoint:                                                  # 학습 때 hydra 로 바꾼 값 (평가는 그 인자를 모른다) 을 그 run 의 env.yaml 에서
+        import re
+        txt = open(os.path.join(os.path.dirname(args.checkpoint), "params", "env.yaml"), encoding="utf-8").read()
+        for k in ("delta_max_rad", "g_range_rad", "g_s", "g_hold_s", "g_tol_mm", "g_tol_deg", "action_ema"):
+            m = re.search(r"^%s: ([-\d.eE]+)$" % k, txt, re.M)
+            assert m, "env.yaml 에 %s 가 없다" % k
+            if float(m.group(1)) != float(getattr(cfg, k)):
+                print("[eval] 학습 때 값: %s = %s (기본 %s)" % (k, m.group(1), getattr(cfg, k)))
+            setattr(cfg, k, float(m.group(1)))
+    for kv in args.set:
+        k, v = kv.split("=", 1)
+        setattr(cfg, k, type(getattr(cfg, k))(float(v)) if isinstance(getattr(cfg, k), (int, float)) and not isinstance(getattr(cfg, k), bool) else eval(v))
+        print("[eval] 설정 %s = %s" % (k, getattr(cfg, k)))
     env = RslRlVecEnvWrapper(gym.make(args.task, cfg=cfg))
     u = env.unwrapped
     if args.checkpoint:
-        ac = load_cfg_from_registry(args.task, "rsl_rl_rma_cfg_entry_point")
-        runner = OnPolicyRunner(env, ac.to_dict(), log_dir=None, device=args.device)
+        ac = load_cfg_from_registry(args.task, args.agent)
+        if "adapt" in args.agent:                                        # student (RMA 2 단계)
+            from rsl_rl.runners import DistillationRunner
+            runner = DistillationRunner(env, ac.to_dict(), log_dir=None, device=args.device)
+        else:
+            runner = OnPolicyRunner(env, ac.to_dict(), log_dir=None, device=args.device)
         runner.load(args.checkpoint)
         policy = runner.get_inference_policy(device=u.device)
     else:
@@ -55,7 +76,7 @@ def main():
         rec = {k: [] for k in ("q", "noz", "nozq", "pipj", "tgt", "e", "th", "tact")}
         with torch.inference_mode():
             obs, _ = env.reset()
-            for _ in range(u.n_short - 1):
+            for _ in range(getattr(u, "n_total", u.n_short) - 1):
                 obs, *_ = env.step(policy(obs))
                 n, nq = u.nozzle_in_base()
                 for k, v in (("q", u.robot.data.joint_pos.torch), ("noz", n), ("nozq", nq), ("pipj", u.pip.data.joint_pos.torch), ("tgt", u.g_tgt), ("e", u.g_e), ("th", u.g_th),

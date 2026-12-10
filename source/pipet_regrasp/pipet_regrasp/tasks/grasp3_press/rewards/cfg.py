@@ -15,6 +15,8 @@ class RewardsCfg:
     w_fast: float = 0.0             # 성공했을 때 + w x (기준 에피소드 길이에서 아낀 정책 step 수)
     fail_penalty: float = 0.0       # 실패로 끝난 step 에 −
     fail_penalty_click: float | None = None   # 딸깍 구간에서 실패했을 때의 벌점. None = fail_penalty 와 같음
+    click_slip_clamp: float = 4.0   # click_slip 벌점의 밀림 상한 (기준 배수, 4 = 20 mm/20°). 크게 밀려도 기울기가 남게 키울 수 있음 (P4F_d 12-09)
+    fail_remaining_per_step: float = 0.0   # 실패로 끝나면 남은 step x 이 값을 한 번에 뺀다 (일찍 떨어뜨려 벌점 피하기 막기, P4F 12-09)
     fail_heat_remaining: bool = False   # 실패로 끝나면 남은 step 만큼 지금 step 의 발열 (+ 분산) 벌점이 계속된 것으로 한 번에 뺀다
 
     # ---------- 전력 ----------
@@ -52,12 +54,18 @@ class RewardsCfg:
     noz_tilt_free_deg: float = 4.0  # 10 mm 옮기려면 약 3.8° 기울어야 해서 여기까지는 깎지 않는다
     noz_tilt_scale_deg: float = 3.0
     w_noz_in: float = 0.0           # + w x [e < g_tol_mm 이고 th < g_tol_deg]
+    w_tact_center: float = 0.0      # + w x min(켜진 촉각 채널 수, 3) / 3 (2026-12-07 D1: 보수적 촉각에서 센서 중앙으로 쥐게. 채널 끊김 랜덤화 전 값)
+    w_ti_contact: float = 0.0       # − w x [엄지·검지 피펫 접촉력 > h_ti_contact_n] (skill 2: 규칙으로 뗐는데 다시 닿음)
+    w_pose_dead: float = 0.0        # − w x 평균 max(|손 목표 − 시작 목표| − pose_dead_rad, 0) / pose_dead_rad (중지·약지·소지)
+    pose_dead_rad: float = 0.1
     w_noz_z: float = 0.0            # − w x min(|시작 때 대비 노즐 높이 변화| / 5 mm, 1)
 
     # ---------- 누르기 ----------
     w_pre_press: float = 0.0        # 딸깍 구간 전 매 step − w x min(버튼 눌림 / pressed_m, 1): 미리 누르지 않게
     w_click_depth: float = 0.0      # 딸깍 구간 매 step + w x min(버튼 눌림 / pressed_m, 1)
     w_click_ok: float = 0.0         # 딸깍 구간 매 step + w x [성공 조건이 지금 모두 맞음]
+    w_cur4: float = 0.0             # 매 step − w x 4지 (검지~소지 16 관절) 전류 합 [A] = Σ|τ| / 1.125 (P4F, 2026-12-09 사용자: 전류 합을 줄인다). env.cur4_a
+    w_heat4: float = 0.0            # P4G (2026-12-09): 라그랑주 열 제약 항 배율 (λ 는 env_p4f.py 가 갱신). env.i2_step, env.lam
     w_click_slip: float = 0.0       # 딸깍 구간 매 step − w x min((밀림 mm / 기준 + 회전 deg / 기준) / 2, 4)
     w_index_cap: float = 0.0        # 딸깍 구간 매 step − w x [검지가 버튼 (이젝터) 에 닿음] (H2t, 2026-12-01: 엄지로 누르기)
     w_ti_ready: float = 0.0

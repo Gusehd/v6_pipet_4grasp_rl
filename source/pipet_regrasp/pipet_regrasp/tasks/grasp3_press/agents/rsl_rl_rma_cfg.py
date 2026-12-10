@@ -101,3 +101,12 @@ class RmaAdaptRunnerCfg(RslRlDistillationRunnerCfg):
     student = RmaStudentCfg()
     teacher = _actor()                           # 1 단계 actor 와 같은 모양이어야 불러진다
     algorithm = RmaAdaptAlgorithmCfg()
+
+
+@configclass
+class RegraspRmaAdaptRunnerCfg(RmaAdaptRunnerCfg):
+    """재파지 student (2026-12-07, 2nd sprint): teacher B′ 와 같은 env (g_xy_once = 정책은 처음 받은 dx, dy 만). 관절·촉각 이력 -> latent.
+        isaaclab.sh -p scripts/rsl_rl/train.py --task Pipet-Regrasp-G2All-Direct-v0 --headless --agent rsl_rl_rma_adapt_cfg_entry_point \\
+            --num_envs 3072 --max_iterations 300 --run_name S1_student --load_run <B′ run 폴더> --checkpoint model_499.pt"""
+    num_steps_per_env = 32
+    experiment_name = "regrasp"

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>피펫 재파지 1차 결과</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: 연구 보고서, 결론 먼저, 신문 그래픽 데스크처럼 조용하고 정확하게
+   IDEA 교통국 운행 보고서: 첫 화면 초록 띠에 결론·핵심 수치·학습 곡선, 아래는 흰 바탕 본문
+   PICTURE 학습 중 평가 성공률 곡선 (A, B, 행동 0 기준선), 1,500 회 축
+   COLOUR deep green #00463c 띠, 흰 바탕, lime-white #e6f5c8 강조, coral #ff6f59 문제
+   TYPE Inter Tight 700 제목 + Inter / Noto Sans KR 본문
+   LAYOUT 랩톱: 띠 안 왼쪽 결론+수치, 오른쪽 곡선; 폰: 제목, 곡선, 수치 순서로 쌓음 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1512);--ink:light-dark(#12201c,#e3ece8);--mute:light-dark(#5a6b66,#94a8a1);--rule:light-dark(#dfe6e3,#24332e);--panel:light-dark(#f4f7f5,#13211d);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--a:light-dark(#3f9c86,#6fc7b0);--b:light-dark(#00463c,#d7f0b0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.2vw,48px);text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--g);color:#fff}
+.top .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.top .lead{color:#d6e9e2;font-size:17px;margin-top:14px}
+.ab{margin-top:16px;border-left:3px solid var(--lime);padding:2px 0 2px 14px}
+.ab p{margin:0 0 4px;color:#fff;font-size:16px}
+.ab b{color:var(--lime);margin-right:6px;white-space:nowrap}
+.ab .abn{color:#a9cbc1;font-size:14px}
+.top .meta{color:#a9cbc1;font-size:14px;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#2b6b60;margin-top:22px;border:1px solid #2b6b60}
+.kpi{background:var(--g);padding:12px 14px}
+.kpi b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Inter Tight",sans-serif;color:var(--lime);white-space:nowrap}
+.kpi span{font-size:14px;color:#cfe3dc}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.top .figcap{font-size:14px;color:#b9d6cd;margin-top:8px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:#d6e9e2;margin-bottom:6px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:15px;white-space:nowrap}
+nav.scroll a{color:var(--ink);text-decoration:none;flex:none}
+nav.scroll a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+section.band{border-bottom:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.hi td{background:var(--panel)}
+.best{font-weight:700;color:var(--b)}
+.bad{color:var(--coral);font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:22px}
+.vid{margin:0}
+.vid video{width:100%;display:block;background:#000;border-radius:4px;aspect-ratio:1840/720}
+.vid figcaption{font-size:15px;margin-top:6px}
+.vid figcaption b{font-weight:600}
+.tact{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:3px 10px;align-items:center;font-size:14px}
+.tact .bar{height:8px;background:var(--panel);position:relative}
+.tact .bar i{position:absolute;left:0;top:0;bottom:0}
+.tact .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.tact .sep{grid-column:1/-1;height:6px}
+.tl{list-style:none;padding:0;margin:0;border-left:2px solid var(--rule)}
+.tl li{position:relative;padding:0 0 16px 20px}
+.tl li::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--a)}
+.tl li.x::before{border-color:var(--coral)}
+.tl time{font-weight:600;white-space:nowrap;margin-right:8px}
+.ask{background:var(--panel);padding:16px 18px;margin-bottom:12px}
+.chain{list-style:none;padding:0;margin:8px 0 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.chain li{padding:10px 12px;border:1px solid var(--rule);font-size:15px}
+.chain li span{display:block;font-weight:600;color:var(--mute);font-size:14px}
+.chain li.rl{background:var(--g);color:#fff;border-color:var(--g)}
+.chain li.rl span{color:var(--lime)}
+.chain li.rl b{color:var(--lime)}
+.ask b{display:block;margin-bottom:4px}
+code{font-size:14px;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px}
+@media(max-width:900px){.top .wrap,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<div>
+<h1>손가락만으로 노즐을 2 mm 안에 맞춘다: 두 teacher 모두 95 % 안팎</h1>
+<p class="lead">팔은 팁 위에 세워 둔 채, 손 안에서 피펫을 고쳐 쥐어 노즐 끝을 목표 원 중심으로 옮긴다. 피펫 자세를 아는 teacher 두 개 (A 3지 12관절, B 손 전체 20관절) 가 1,500 회 학습을 마쳤고, 결정적 정책 최종 평가에서 계획 목표 80 % 를 넘었다. 행동 0 기준선은 8.2 % 다.</p>
+<div class="ab">
+<p><b>A (3지)</b> 중지·약지·소지 12관절만 움직인다. 엄지와 검지는 규칙 동작으로 쥔 자세 그대로 고정.</p>
+<p><b>B (손 전체)</b> 엄지부터 소지까지 다섯 손가락 20관절을 모두 움직인다.</p>
+<p class="abn">둘 다 팔은 멈춰 있고, 관측·보상·학습 설정은 같다. 다른 것은 움직이는 관절뿐이다.</p>
+</div>
+<p class="meta">2026-12-07 · 시뮬레이션 (Isaac Lab, FR5 + Allegro V6) · 성공 = 마지막 1초 동안 2 mm, 5° 안</p>
+<div class="kpis">
+<div class="kpi"><b>96.8 %</b><span>B 성공 (반경 5 mm)</span></div>
+<div class="kpi"><b>95.6 %</b><span>A 성공 (반경 5 mm)</span></div>
+<div class="kpi"><b>0.44 mm</b><span>A 끝 거리 중앙 (B 0.49)</span></div>
+<div class="kpi"><b>1.1–1.5 s</b><span>범위에 들어가 머물기까지</span></div>
+</div>
+</div>
+<div>
+<div class="key"><span><i style="background:#e6f5c8"></i>B 손 전체</span><span><i style="background:#7cc4ad"></i>A 3지</span><span><i style="background:repeating-linear-gradient(90deg,#fff8 0 5px,transparent 5px 9px)"></i>행동 0 (8.2 %)</span></div>
+<div class="fig" id="curve" aria-label="학습 중 평가 성공률 곡선"></div>
+<p class="figcap">학습 중 평가 성공률 (100 회마다, 3,072 에피소드). 200 회 이후로는 둘 다 93–98 % 에서 오르내린다. 100 회 때는 아직 쉬운 단계 (목표 반경 5 mm) 였고, 200 회부터 가장 어려운 10 mm 다.</p>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="섹션">
+<a href="#result">최종 평가</a><a href="#video">영상</a><a href="#tactile">촉각 차이</a><a href="#setup">문제 설정</a><a href="#history">지나온 과정</a><a href="#next">다음 할 일</a><a href="#goal">예상 목표</a><a href="#refs">참고 문헌</a><a href="#unknown">모르는 것</a>
+</nav>
+
+<section class="band" id="result"><div class="wrap">
+<h2>최종 평가: 목표가 멀수록 B 가 낫고, A 는 토크를 1/3 만 쓴다</h2>
+<p>마지막 checkpoint (<code>model_1499.pt</code>), 결정적 정책, 반경마다 2,048 에피소드. 목표 반경은 노즐의 명목 중심에서 목표 원을 옮긴 거리다. 평가에 쓴 저장본 15 % 는 학습에 쓰지 않았다.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>반경</th><th>정책</th><th class="n">성공</th><th class="n">1 mm 안</th><th class="n">끝 거리 (p90)</th><th class="n">기울기</th><th class="n">실패 (기울어짐 / 힘)</th><th class="n">토크합 N·m·s</th></tr></thead>
+<tbody id="rtab"></tbody>
+</table></div>
+<p class="note">시작 거리 중앙은 반경 0 / 5 / 10 mm 에서 약 5 / 6 / 9 mm 다 (규칙 동작으로 쥔 어긋남이 더해진다). 놓친 경우는 두 정책 모두 0 % 였다.</p>
+<div class="two" style="margin-top:20px">
+<div><h3>읽는 법</h3><p>목표가 가까우면 (0, 5 mm) 두 정책 차이는 1 %p 안이다. 목표를 10 mm 옮기면 A 의 1 mm 안 비율이 71 % 로 떨어지고 B 는 80 % 를 지킨다. 엄지와 검지를 쓰는 B 가 큰 이동에 여유가 있다.</p></div>
+<div><h3>평가 확인</h3><p>학습 때 hydra 인자로 바꾼 <code>delta_max_rad = 0.02</code> 를 평가가 run 의 <code>env.yaml</code> 에서 읽어 적용했다 (로그로 확인). 학습 중 평가 값 (A 94.8 %, B 97.1 %) 과 1–2 %p 안에서 맞는다.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="video"><div class="wrap">
+<h2>영상으로 본 동작: 1초 안에 기울기를 바로잡고 머문다</h2>
+<p>평가 궤적 (반경 5 mm, 1,024 env) 에서 골랐다. 화면은 장면 · 노즐 근접 · 위에서 본 노즐과 목표 (초록 원 2 mm) · 촉각 0/1 (정책이 보는 값) · 거리와 기울기 그래프다. 팁과 랙은 그림이라 부딪히지 않는다.</p>
+<div class="vids" id="vids"></div>
+</div></section>
+
+<section class="band" id="tactile"><div class="wrap two">
+<div>
+<h2>A 는 촉각이 거의 꺼진 채로 쥔다</h2>
+<p>평가 궤적 전체에서 채널마다 촉각이 켜져 있던 시간 비율이다. B 는 엄지 끝 94 %, 손가락 4 끝 83 %, 손가락 3 P2 79 % 로 센서 패드로 쥐고, 시간이 갈수록 켜지는 채널이 늘어난다. A 는 가장 높은 채널도 20 % 다. A 는 엄지를 움직이지 않는 정책이라 엄지가 피펫에서 떨어져 있고, 센서가 없는 마디로 쥐는 것으로 보인다.</p>
+<p><b>왜 중요한가.</b> student 는 피펫 자세를 모르고 촉각과 관절각으로 버텨야 한다. 촉각이 거의 0 인 A 를 따라 하면 student 가 쓸 신호가 없다. 그래서 student 출발점으로 B 를 추천한다.</p>
+<p class="note">문턱은 앞 과제와 같은 1050 hPa (손가락 약 1.1 N, 손바닥 약 3 N). P1 = 손끝, P2 = 바깥 마디, P3 = 안쪽 마디, 손바닥 P1 → P3 은 손가락 쪽 → 손목 쪽.</p>
+</div>
+<div>
+<div class="key" style="color:var(--mute)"><span><i style="background:var(--b)"></i>B 손 전체</span><span><i style="background:var(--a)"></i>A 3지</span></div>
+<div class="tact" id="tact"></div>
+</div>
+</div></section>
+
+<section class="band" id="setup"><div class="wrap">
+<h2>문제 설정: 팔은 멈추고, 목표 원만 옮겨 손으로 맞춘다</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>항목</th><th>설정</th></tr></thead>
+<tbody>
+<tr><td data-l="항목">시작</td><td data-l="설정">규칙 동작 (CES_2027) 으로 집어 팁 위에서 살짝 풀었다 다시 쥔 직후. 잘 쥔 저장본 2,008 개 (학습 85 % / 평가 15 %)</td></tr>
+<tr><td data-l="항목">목표</td><td data-l="설정">명목 중심 + 무작위 (Δx, Δy). 커리큘럼 0 → 2 → 5 → 10 mm, 성공률 70 % 넘으면 올림. 둘 다 200 회 전에 10 mm 도달</td></tr>
+<tr><td data-l="항목">행동</td><td data-l="설정">A: 중지·약지·소지 12관절 / B: 20관절. 목표각 변화량, 20 Hz, 한 번에 최대 0.02 rad, 시작 자세 ±0.4 rad 안. 손 토크 한계 0.92 N·m</td></tr>
+<tr><td data-l="항목">길이</td><td data-l="설정">8초 (160 행동). 떨어뜨림, 기울기 35° 초과, 과한 접촉력은 중단</td></tr>
+<tr><td data-l="항목">관측</td><td data-l="설정">관절각·속도·목표각·토크 (각 20), 촉각 0/1 (18), 직전 행동, 진행도, 남은 (dx, dy). 이력 1.5초 (관절 40 + 촉각 18). teacher 는 피펫 실제 자세·손가락별 접촉력·랜덤화 값을 더 본다</td></tr>
+<tr><td data-l="항목">보상</td><td data-l="설정">중심 맞추기, 수직 유지, 범위 안, 성공 2.0, 실패 −1.0, 높이 유지, 흔들림 벌점. 계획서 값의 1/10 (아래 과정 참고)</td></tr>
+<tr><td data-l="항목">학습</td><td data-l="설정">PPO (RMA actor), 3,072 env × 32 step, 1,500 회. 두 run 동시에 약 26 초/회</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px">노즐 어긋남의 약 90 % 는 피펫 기울기로 설명된다 (축이 노즐 약 150 mm 위). 목표 5 mm ≈ 1.9°, 10 mm ≈ 3.8°.</p>
+</div></section>
+
+<section class="band" id="history"><div class="wrap two">
+<div>
+<h2>지나온 과정: 보상을 1/10 로 줄이자 배우기 시작했다</h2>
+<p>첫 시도 세 개는 보상이 커서 가치 손실이 약 100 에 머물렀고 배우지 못했다. <code>RmaActor</code> 는 정책과 가치가 몸통을 공유해, 큰 가치 기울기가 정책 기울기를 덮는다. 보상 전체를 1/10 로 줄이자 가치 손실이 약 0.8 로 내려가고 100 회 만에 A 78.8 % 가 나왔다.</p>
+<p>드라이버 자동 업데이트로 금요일 최종 평가가 막혔고, 오늘 재부팅 뒤 평가와 영상을 마쳤다.</p>
+</div>
+<ul class="tl">
+<li><time>12-04 낮</time>앞 과제 (v6_core_rl) 코드·에셋 이식. 규칙 동작으로 집어 팁 위까지 재생: 잘 쥔 비율 약 50 %</li>
+<li><time>12-04 낮</time>sim 피펫이 12° 기울어 있어 끼우기 자세의 손목만 보정 (<code>wrist_fix</code>): 기울기 중앙 3.5°</li>
+<li><time>12-04 낮</time>잘 쥔 시작 상태 2,008 개 저장, 행동 0 기준선 측정 (성공 8.2 %, 끝 5.4 mm)</li>
+<li class="x"><time>12-04 저녁</time><code>G1_teacher</code>, <code>G1All_teacher</code>, <code>G1d02_teacher</code>: 가치 손실 약 100, 배우지 못해 중단</li>
+<li><time>12-04 21시</time>보상 1/10, delta 0.02 rad 로 A (<code>G1rs</code>), B (<code>G1Allrs</code>) 시작</li>
+<li class="x"><time>12-05 06시</time>학습 완료 직후 NVIDIA 드라이버 자동 업데이트 (580.178 → 580.196), 새 프로세스 CUDA 오류 804 로 자동 평가 실패</li>
+<li><time>12-07</time>재부팅 뒤 최종 평가 (6 × 2,048 에피소드), 영상 렌더 스크립트 <code>regrasp_render.py</code> 작성, 영상 6개 확인</li>
+</ul>
+</div></section>
+
+<section class="band" id="next"><div class="wrap">
+<h2>다음 할 일: 두 skill 로 나눈다. 1차의 B 가 skill 1 이다</h2>
+<p>12-07 결정. 피펫을 <b>움직이는</b> 일과 <b>움직이지 않게 쥐는</b> 일은 목적, 손가락, 보상이 다르다. A 는 엄지·검지를 고정한 채 3지로 위치까지 맞춘 것이라 두 일이 섞여 있었다.</p>
+<ol class="chain">
+<li><span>규칙</span>3지로 집어 팁 위로 이동</li>
+<li class="rl"><span>RL skill 1</span>재파지, 5지 20관절. (dx, dy) 만큼 노즐을 옮긴다. <b>= 1차 B</b></li>
+<li><span>규칙</span>엄지·검지 떼기. 연결 동작이라 RL 로 풀지 않는다</li>
+<li class="rl"><span>RL skill 2</span>파지 유지, 3지 (중지·약지·소지) 12관절. 꽂기·돌리기 외력에도 피펫 6DoF 를 지킨다. 앞 과제 H3 와 가깝다</li>
+<li><span>규칙</span>내려가 꽂기, 돌리기</li>
+</ol>
+<div class="two">
+<div>
+<h3 style="margin-top:0">순서</h3>
+<ul>
+<li>B 끝 상태에서 엄지·검지를 규칙으로 뗐을 때 노즐이 얼마나 밀리는지 잰다 (skill 2 기준선)</li>
+<li>skill 2 환경: B 끝 상태 + 규칙 떼기에서 시작, 외력 분포는 논의 중</li>
+<li>skill 1 student (B 에서): 촉각 없음부터. 보수적 촉각 모델 (패드 중앙 접촉 + 수직 힘만 1) 을 구현해 비교</li>
+</ul>
+<div class="ask"><b>정해 주실 것: 드라이버 자동 업데이트</b>NVIDIA 패키지만 unattended-upgrade 에서 빼는 것을 추천한다. 관리자 권한이 필요하고 같은 PC 의 다른 계정에도 적용된다.</div>
+</div>
+<div>
+<h3 style="margin-top:0">정리할 것 (커밋 전)</h3>
+<ul>
+<li><code>regrasp_eval.py</code> 의 env.yaml 읽기, 새 <code>regrasp_render.py</code></li>
+<li><code>G1Rewards</code> 기본값을 1/10 로, <code>delta_max_rad</code> 기본을 0.02 로</li>
+<li>README 상태 절과 계획서 갱신</li>
+<li>같은 teacher 를 다시 학습한다면 500 회로 충분해 보인다 (200 회 이후 평탄)</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="goal"><div class="wrap">
+<h2>예상 목표: 촉각 기반 국소 탐색, 그리고 선 꽂기</h2>
+<p>2026-12-07 상사 제안. 지금은 비전이 준 (dx, dy) 를 손으로 맞춘다. 다음은 <b>꽂아 볼 때 압력 센서에 나온 결과로 어긋난 방향을 추론해</b> 맞추는 것이다. 비전이 없거나 틀렸을 때도 쓸 수 있다.</p>
+<div class="two">
+<div class="ask"><b>방법 1: 촉각으로 추론하고 팔이 보정</b>접촉 때 촉각 패턴 → 어긋남 (방향, 크기) 추정 → 팔이 옮겨 다시 시도. 팔을 움직이는 동안 피펫이 손 안에서 밀리는 문제는 그대로 남아, 지금 과제에서 팔 보정을 뺀 이유와 겹친다.</div>
+<div class="ask"><b>방법 2: 같은 탐색을 RL 로 손에서</b>촉각을 보고 손 안 재파지로 노즐을 옮기며 국소 탐색한다. 이번 teacher 의 연장이고, 촉각을 쓰는 B 가 출발점으로 맞다.</div>
+</div>
+<p>이 기술은 향후 <b>선 꽂기</b> (케이블·커넥터 삽입) 의 기초가 된다. 둘 다 팁과 실제로 부딪히는 sim 과, 접촉 때 촉각 패턴과 어긋남의 관계 데이터가 먼저 필요하다.</p>
+</div></section>
+
+<section class="band" id="refs"><div class="wrap">
+<h2>참고 문헌: 손 안 재파지 논문은 아니지만, skill 2 와 촉각 갭에 쓸 것이 있다</h2>
+<p>다섯 편 모두 다지 손의 집기·파지 유지 논문이다. 가져올 아이디어와 넣을지 여부는 <code>docs/paper_ideas_1207.md</code> 에 정리했다. 본문 일부는 요약으로만 확인했다.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>논문</th><th>내용</th><th>가져올 것</th></tr></thead>
+<tbody>
+<tr><td data-l="논문"><a href="https://arxiv.org/abs/2602.20466">Grasp to Act</a><br><span class="note">UIUC, RA-L 2026</span></td><td data-l="내용">충격·저항 속 공구 파지 유지. LEAP, 촉각 없이 관절각·목표각·토크</td><td data-l="가져올 것">skill 2 와 거의 같은 문제. 12 방향 외력 시험, 잔차 관절 보정, 힘·마찰 ±30 % 랜덤화</td></tr>
+<tr><td data-l="논문"><a href="https://arxiv.org/abs/2504.05287">RobustDexGrasp</a><br><span class="note">ETH/HKUST, CoRL 2025</span></td><td data-l="내용">외란에 강한 집기. Allegro. 실기 94.6 %, 2.5 N 부하에서 84 %</td><td data-l="가져올 것">접촉은 teacher 만, student 는 관절·행동 이력으로 접촉 재구성. 모방에서 RL 로 넘어가는 student 학습</td></tr>
+<tr><td data-l="논문"><a href="https://arxiv.org/abs/2604.04138">GRIT</a><br><span class="note">IROS 2026</span></td><td data-l="내용">파지 분류에 맞춘 집기</td><td data-l="가져올 것">정해진 손가락 밖 접촉 벌점, 허용 구간 자세 벌점, 접촉 재구성</td></tr>
+<tr><td data-l="논문"><a href="https://arxiv.org/abs/2504.18829">Dexonomy</a><br><span class="note">PKU, RSS 2025</span></td><td data-l="내용">파지 31 종 오프라인 합성, RL 없음</td><td data-l="가져올 것">해석적 조이기 (비교 기준으로만)</td></tr>
+<tr><td data-l="논문"><a href="https://arxiv.org/abs/2410.02479">CrossDex</a><br><span class="note">PKU, 2024</span></td><td data-l="내용">여러 손에 공통인 집기 정책</td><td data-l="가져올 것">teacher→student DAgger (이미 하는 방식)</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px">촉각 student 비교안: 촉각 없음 / 지금 sim 촉각 / 보수적 촉각 (패드 중앙 + 수직 힘) / 촉각은 teacher 만 쓰고 student 는 관절·토크로 접촉 추정.</p>
+</div></section>
+
+<section class="band" id="unknown"><div class="wrap">
+<h2>아직 모르는 것: 이 수치는 실기 성능이 아니다</h2>
+<p>이 정책은 피펫의 실제 자세를 아는 teacher 이고, 팁과 부딪히지 않는 sim 에서 잰 결과다.</p>
+<ul>
+<li><b>팁이 꽂히는 실제 한계.</b> 2 mm, 5° 는 가정이다. 실기에서 일부러 어긋나게 내려 보면 알 수 있다.</li>
+<li><b>실기에서 정답 재기.</b> 모션캡처가 없다. 지금 카메라는 랙의 줄 방향만 본다 (1 mm ≈ 1.7 px). 두 번째 축을 잴 방법이 없다.</li>
+<li><b>꽂을 때 밀림.</b> sim 팁은 그림이다. 실기에서는 걸리면 약 11 mm 밀린 기록이 있다.</li>
+<li><b>시작 직후의 빠른 움직임.</b> 0.3–0.5 초 안에 15–20 mm 를 줄이는 경우가 있다. 행동 0 은 거의 움직이지 않으므로 정책이 만든 것이지만, 실기 손이 이 속도를 낼 수 있는지는 확인해야 한다.</li>
+</ul>
+</div></section>
+
+<script>
+{
+const it=[100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500];
+const A=[78.8,95.3,96.8,95.1,97.1,96.5,96.2,95.9,95.0,96.7,95.9,96.4,96.3,93.3,94.8];
+const B=[23.1,96.4,96.0,97.4,97.6,97.3,96.8,97.1,94.7,97.7,97.7,96.7,95.7,97.9,97.1];
+const s=document.getElementById('curve');
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight,m={l:40,r:44,t:12,b:30},w=W-m.l-m.r,h=H-m.t-m.b;
+  const X=i=>m.l+w*(i-0)/(1500), Y=v=>m.t+h*(1-v/100);
+  const small=W<520;
+  let g='';
+  for(const v of [0,20,40,60,80,100]){g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/><text x="${m.l-8}" y="${Y(v)+5}" text-anchor="end" fill="#b9d6cd" font-size="13">${v}</text>`;}
+  for(const t of (small?[0,500,1000,1500]:[0,250,500,750,1000,1250,1500])){g+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle" fill="#b9d6cd" font-size="13">${t}</text>`;}
+  g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(80)}" y2="${Y(80)}" stroke="#ff6f59" stroke-width="1.5"/><text x="${m.l+6}" y="${Y(80)+18}" fill="#ffb3a6" font-size="13">목표 80 %</text>`;
+  g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(8.2)}" y2="${Y(8.2)}" stroke="#ffffff88" stroke-dasharray="5 4"/>`;
+  const path=(d,c,sw)=>`<polyline fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" points="${d.map((v,i)=>X(it[i])+','+Y(v)).join(' ')}"/>`+d.map((v,i)=>`<circle cx="${X(it[i])}" cy="${Y(v)}" r="3" fill="${c}"/>`).join('');
+  g+=path(A,'#7cc4ad',2.5)+path(B,'#e6f5c8',3);
+  g+=`<text x="${X(1500)+6}" y="${Y(97.1)-2}" fill="#e6f5c8" font-size="13" font-weight="600">B</text><text x="${X(1500)+6}" y="${Y(94.8)+12}" fill="#7cc4ad" font-size="13" font-weight="600">A</text>`;
+  g+=`<text x="${X(100)+8}" y="${Y(23.1)+4}" fill="#e6f5c8" font-size="13">B 100 회 23 %</text>`;
+  s.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const R=[
+ ['5 mm','A 3지',95.6,84.0,'0.44 (1.0)',1.9,'0.5 / 0.0',7.98],
+ ['5 mm','B 손 전체',96.8,83.0,'0.49 (0.9)',1.7,'0.6 / 0.2',24.47],
+ ['5 mm','행동 0',8.2,2.0,'5.40 (18.6)',2.0,'0.2 / 0.0',6.03],
+ ['0 mm','A 3지',97.4,87.2,'0.43 (0.9)',1.6,'0.4 / 0.0',8.05],
+ ['0 mm','B 손 전체',97.7,80.1,'0.56 (0.9)',1.1,'0.7 / 0.2',24.73],
+ ['10 mm','A 3지',92.2,71.1,'0.57 (1.4)',2.9,'0.3 / 0.0',8.20],
+ ['10 mm','B 손 전체',94.9,80.5,'0.47 (1.0)',2.8,'0.4 / 0.1',23.35],
+];
+const head=['반경','정책','성공','1 mm 안','끝 거리 (p90)','기울기','실패 (기울어짐 / 힘)','토크합 N·m·s'];
+document.getElementById('rtab').innerHTML=R.map(r=>{
+  const z=r[1]==='행동 0';
+  const c=[r[0],r[1],r[2].toFixed(1)+' %',r[3].toFixed(1)+' %',r[4]+' mm',r[5].toFixed(1)+'°',r[6]+' %',r[7].toFixed(1)];
+  return `<tr class="${r[0]==='5 mm'&&!z?'hi':''}">`+c.map((v,i)=>`<td data-l="${head[i]}" class="${i>1?'n':''} ${z?'note':''}">${v}</td>`).join('')+'</tr>';
+}).join('');
+
+const V=[
+ ['G1rs','succ','A 성공 (env 187)','시작 16.7 mm → 끝 0.65 mm. 촉각은 손가락 3–5 에서 잠깐씩만 켜진다'],
+ ['G1Allrs','succ','B 성공 (env 759)','시작 20.9 mm → 끝 0.35 mm. 시간이 갈수록 엄지 끝·손가락 3–5·손바닥이 켜진다'],
+ ['G1rs','mid','A 보통 (env 447)','시작 5.3 mm → 끝 0.25 mm. 평가의 중간쯤 사례'],
+ ['G1Allrs','mid','B 보통 (env 552)','시작 5.2 mm → 끝 0.40 mm'],
+ ['G1rs','fail','A 실패 (env 47)','손가락 하나가 펴지며 피펫이 23° 까지 기운다. 끝 44.9 mm. 이런 실패가 0.3–0.5 %'],
+ ['G1Allrs','fail','B 실패 (env 689)','0.5 mm 까지 맞췄다가 7.5 초쯤 4 mm 로 튀어 1초 유지를 놓쳤다. 아까운 실패'],
+];
+document.getElementById('vids').innerHTML=V.map(v=>`<figure class="vid"><video src="video/${v[0]}_${v[1]}.mp4" controls muted playsinline loop preload="metadata"></video><figcaption><b>${v[2]}</b> · ${v[3]}</figcaption></figure>`).join('');
+
+const lab=[];for(let f=1;f<=5;f++)for(const p of ['P1 끝','P2','P3'])lab.push('손가락'+f+' '+p);lab.push('손바닥 P1','손바닥 P2','손바닥 P3');
+const TA=[1,0,0,0,0,0,2,20,0,1,4,0,1,18,2,1,14,0];
+const TB=[94,0,0,0,0,3,9,79,0,83,60,0,52,39,1,32,44,0];
+document.getElementById('tact').innerHTML=lab.map((l,i)=>(i%3===0&&i>0?'<div class="sep"></div>':'')+
+ `<div>${l}</div><div><div class="bar"><i style="width:${TB[i]}%;background:var(--b);bottom:4px"></i><i style="width:${TA[i]}%;background:var(--a);top:4px"></i></div></div><div class="v">${TB[i]} / ${TA[i]}</div>`).join('');
+}
+</script>
+</body>
+</html>
