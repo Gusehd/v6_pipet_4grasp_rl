@@ -36,3 +36,7 @@ wrfm_alignment.html
 .env
 .vscode/
 .idea/
+
+# 실기 RealSense 녹화 (개당 ~700 MB, GitHub 100 MB 제한) — 따로 옮긴다
+*.db3
+check_color*.png

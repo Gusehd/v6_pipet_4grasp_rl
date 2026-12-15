@@ -90,6 +90,27 @@ CES_2027 순서의 **rdy_push_tip → push_tip (엄지 누르기)** 구간에서
 | 604–683 | 2–6 s | 정책, 전류 300 mA | **규칙 push_tip 800 mA (실기 스크립트가 직접)** |
 | 684 | 6 s | `runner.done` → 정책 목표 그대로 유지하고 다음 규칙 동작으로 | |
 
+## 실행: `run_push_tip.py` (2026-12-10)
+
+CES `~/project/pipet/CES_2027/motion_sequence_vision.py` 의 손·팔·센서 기록을 가져다 쓴다 (그 파일은 고치지 않음). `hw.py` 는 v6_core_rl 실기 배포에서 복사.
+손 IP 는 CES 설정 (`192.168.100.100`) 그대로. venv `~/env_pipet_deploy`.
+
+```bash
+P=~/env_pipet_deploy/bin/python
+$P deploy/run_push_tip.py --dry-run      # 하드웨어 없이
+$P deploy/run_push_tip.py --empty        # 빈손, 팔 안 움직임 (먼저)
+$P deploy/run_push_tip.py --runs 3       # 정책: 집기 -> 팁 버리기 자리 -> 6 초 -> 내려놓기
+$P deploy/run_push_tip.py --rule --runs 2
+$P deploy/run_push_tip.py --full --runs 3          # 본 시험: CES 전체 순서 (팁 끼우기·흡입·분주를 거친 실제 시작 상태). --tip-start 로 팁 랙 칸
+$P deploy/run_push_tip.py --full --rule --runs 2
+```
+
+- 엄지 자세 고치기 (sim2real 갭, 2026-12-10 첫 피펫 회차에서 엄지 J2 가 33° 에서 막힘): `--full --teach-thumb` → 피펫 쥔 채 (4지 = 정책 2 초 뒤 고정, `--rule` 이면 규칙) 엄지 push_tip 을 키로 고치고 `p` 로 800 mA 눌러 본 뒤 `v` 로 저장 → `deploy/real2sim/thumb_push_<시각>.json` (쥔 상태 관절각·촉각, 시도마다 결과 포함. 2차 학습의 real2sim 자료). 그 뒤 `--thumb-pose <json>` 으로 루프에 쓴다
+- 루프 동안 키 한 글자로 관찰 태그 (0 그대로 / 1 조금 밀림 / 2 크게 밀림 / t 기울어짐 / k 딸깍 / h 반만 / d 놓침 / v 떨림 / m 메모 / 스페이스 표시). 사진 대신 시작 전 "쥔 상태 메모", 끝나고 한 줄 요약
+- 버튼은 CES 와 같은 엄지 J2 ≥ 58° 로 자동 판정도 남긴다
+- 기록 `deploy/logs/push_tip_<시각>/`: `runs.csv` (회별 요약), `tags.csv`, `loop_NN.csv` (20 Hz), `sensor/` (CES 50 Hz + 온도, events.csv 에 태그)
+- dry-run (흉내 손, 촉각·전류 없음) 에서 정책은 4지를 규칙보다 최대 약 20° (검지 45°) 더 쥐었다. 빈손에서 이 정도 움직이는지 볼 것
+
 ## 붙이는 법
 
 CES 순서를 돌리는 실기 스크립트의 rdy_push_tip 도착 지점에:

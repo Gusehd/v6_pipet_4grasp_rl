@@ -29,8 +29,21 @@ except ImportError:
 RANGE_CM = {"D405": (15, 30), "D415": (35, 50), "D435": (35, 50), "D455": (55, 70)}
 
 
+SERIAL = None                                                           # --serial: 카메라가 여러 대일 때 고르기 (번호 끝자리만 줘도 됨)
+
+
+def pick_serial(tail):
+    found = [d.get_info(rs.camera_info.serial_number) for d in rs.context().query_devices()]
+    hit = [s for s in found if s.endswith(tail)]
+    if len(hit) != 1:
+        sys.exit(f"--serial {tail}: 맞는 카메라 {len(hit)} 대 (연결된 것 {found})")
+    return hit[0]
+
+
 def _start(w, h, fps, bag=None):
     pipe, cfg = rs.pipeline(), rs.config()
+    if SERIAL:
+        cfg.enable_device(SERIAL)
     cfg.enable_stream(rs.stream.depth, w, h, rs.format.z16, fps)
     cfg.enable_stream(rs.stream.color, w, h, rs.format.bgr8, fps)
     if bag:
@@ -45,9 +58,9 @@ def _start(w, h, fps, bag=None):
 
 def start(bag=None, prefer=((1280, 720), (848, 480)), fps=30):
     last = None
-    for w, h in prefer:
+    for w, h, f in [(w, h, fps) for w, h in prefer] + [(640, 480, 15), (640, 480, 6)]:   # 뒤 둘 = USB 2 로 꽂혔을 때
         try:
-            return _start(w, h, fps, bag) + ((w, h),)
+            return _start(w, h, f, bag) + ((w, h),)
         except RuntimeError as e:                                       # 기종이 그 해상도를 못 내면 다음 것
             last = e
     raise last
@@ -131,8 +144,8 @@ def cmd_check(a):
         print("[check] ! 거리가 권장 범위 밖. 카메라를 옮긴다")
     if fill < 90:
         print("[check] ! 깊이 빈 곳 많음: 반사·검은 면·너무 가까움. 각도를 조금 틀거나 조명을 바꾼다")
-    save_img("check_color.png", color)
-    print("[check] check_color.png 저장 (손·피펫이 다 들어왔는지 눈으로)")
+    save_img(f"check_color_{a.view}.png", color)
+    print(f"[check] check_color_{a.view}.png 저장 (손·피펫이 다 들어왔는지 눈으로)")
 
 
 def cmd_snap(a):
@@ -158,7 +171,7 @@ def cmd_snap(a):
 
 def cmd_rec(a):
     os.makedirs(a.out, exist_ok=True)
-    bag = os.path.join(a.out, f"run{a.run}_push.bag")
+    bag = os.path.join(a.out, f"run{a.run}_push_{a.view}.db3")
     pipe, prof, dev, scale, (w, h) = start(bag=bag, prefer=((848, 480),))  # 1280x720 은 12 초에 ~1.6 GB
     t0 = time.time()
     print(f"[rec] 녹화 시작 {bag} ({a.sec} s) — 이제 누르기 재개")
@@ -169,7 +182,7 @@ def cmd_rec(a):
         pipe.stop()
     t1 = time.time()
     json.dump({**info(dev), "bag": os.path.basename(bag), "t_start": t0, "t_end": t1, "w": w, "h": h, "depth_scale": scale,
-               "run": a.run, "memo": a.memo}, open(bag[:-4] + ".json", "w"), ensure_ascii=False, indent=1)
+               "run": a.run, "memo": a.memo}, open(os.path.splitext(bag)[0] + ".json", "w"), ensure_ascii=False, indent=1)
     print(f"[rec] 끝 ({t1 - t0:.1f} s), {os.path.getsize(bag) / 1e6:.0f} MB")
 
 
@@ -182,5 +195,8 @@ if __name__ == "__main__":
     p.add_argument("--frames", type=int, default=15)
     p.add_argument("--sec", type=float, default=12.0)
     p.add_argument("--memo", default="")
+    p.add_argument("--serial", default=None, help="카메라 번호 (끝자리만 줘도 됨). 여러 대 연결 시 필수")
     a = p.parse_args()
+    if a.serial:
+        SERIAL = pick_serial(a.serial)
     {"check": cmd_check, "snap": cmd_snap, "rec": cmd_rec}[a.cmd](a)
