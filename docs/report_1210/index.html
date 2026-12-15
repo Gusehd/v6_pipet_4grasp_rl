@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P4G 실기 배포 보고</title>
+<meta name="claude:search" content="로봇 손 피펫 4지 파지 강화학습의 실기 배포 보고서. 맨 위에 배포 모델 요약표, 이어서 에피소드 시간표 띠 그림, 보상 항 표, 지금까지 학습한 정책들의 결과 표가 있다. 연구 진행 보고서, 실험 기록.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 연구실 실험 보고, 조용하고 촘촘하게
+   IDEA 설계 사무소의 시방서 — 잘 그은 표가 주인공, 판정은 여백에
+   PICTURE 6 초 에피소드 시간표 띠 (sim 과 실기를 같은 눈금에)
+   COLOUR stone 바탕, 검정 글, 흰 패널, brick 강조 하나, 외력은 짙은 회청
+   TYPE Schibsted Grotesk 800 제목 + 400 본문
+   LAYOUT 제목·결론 → 요약표 (전체 폭) → 시간표 띠 → 보상 표 → 학습 이력 표; 600px 아래는 한 줄씩 */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211f1c);--ink:light-dark(#111,#eeebe6);--mute:light-dark(#5d5853,#a59f97);--rule:light-dark(#cfcac3,#3a3632);--brick:light-dark(#c8371e,#ef6a4f);--force:light-dark(#3d5a73,#7fa3c2);--wait:light-dark(#b9b2a8,#5a544d);--ok:light-dark(#2f7a4c,#62b585)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700;text-wrap:balance}
+p{margin:0 0 10px;max-width:70ch}
+.lede{font-size:17px;max-width:72ch}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px;font-size:15px}
+.nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--brick)}
+.panel{background:var(--panel);border:1px solid var(--rule);padding:clamp(14px,2vw,24px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-weight:600;border-bottom:2px solid var(--ink);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key td:first-child{width:12em;color:var(--mute)}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;border-top:2px solid var(--ink);margin:18px 0 22px}
+.figs div{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule)}
+.figs .lab{font-size:14px;color:var(--mute);margin-top:6px}
+.hot{color:var(--brick)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.tl{margin:18px 0 8px}
+.axis,.lane{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center}
+.lane{margin-bottom:10px}
+.lane b{font-size:14px;font-weight:600}
+.track{position:relative;height:58px;background:var(--panel);border:1px solid var(--rule)}
+.seg{position:absolute;top:0;bottom:0;padding:6px 8px;font-size:13px;line-height:1.25;overflow:hidden;border-right:1px solid var(--bg)}
+.seg.w{background:color-mix(in srgb,var(--wait) 45%,var(--panel))}
+.seg.f{background:var(--force);color:#fff}
+.seg.r{background:linear-gradient(90deg,color-mix(in srgb,var(--force) 15%,var(--panel)),var(--force));color:var(--ink)}
+.seg.t{background:var(--brick);color:#fff}
+.seg.p{background:color-mix(in srgb,var(--ok) 30%,var(--panel))}
+.mark{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.ticks{position:relative;height:22px;font-size:13px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:1px solid var(--rule)}
+.tag{display:inline-block;font-size:13px;padding:1px 7px;border:1px solid var(--rule);white-space:nowrap}
+.tag.dep{background:var(--brick);color:#fff;border-color:var(--brick)}
+tr.grp td{background:color-mix(in srgb,var(--wait) 22%,var(--panel));font-weight:600;font-size:14px}
+tr.dep td{background:color-mix(in srgb,var(--brick) 9%,var(--panel))}
+.sign{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pos{color:var(--ok)}.neg{color:var(--brick)}
+ol,ul{margin:0 0 10px;padding-left:1.3em}li{margin-bottom:4px}
+code{font-size:14px;overflow-wrap:anywhere}
+html{scroll-padding-top:20px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.key td:first-child{width:8em}.axis,.lane{grid-template-columns:minmax(0,1fr)}.axis>span:first-child{display:none}.seg{font-size:12px;padding:4px}.track{height:64px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>P4G_a_S 를 실기에 올린다: 버튼은 눌리고, 손 안 밀림이 남은 과제</h1>
+<p class="lede">CES_2027 순서의 rdy_push_tip → push_tip 구간에서 검지~소지 4 손가락을 정책이 쥔다. sim 에서 버튼은 98 % 끝까지 눌리지만, 그동안 피펫이 손 안에서 중앙 15 mm 밀려 버티기 성공 (5 mm·5° 안) 은 27.5 % 다. 밀림 대부분이 외력 전 2 초 대기에 생겨, sim 시작 파지가 실기와 다른지가 이번 실기의 핵심 확인이다.</p>
+<p class="small mute">2026-12-10 · 레포 Gusehd/v6_pipet_regrasping_rl 커밋 417825a · 평가 = 마지막 checkpoint, 결정적 정책, 1024 에피소드</p>
+<nav class="nav"><a href="#deploy">배포 모델</a><a href="#timeline">에피소드 시간표</a><a href="#reward">보상 구조</a><a href="#history">학습 이력</a><a href="#next">다음</a></nav>
+</div></section>
+
+<section class="band" id="deploy" style="padding-top:0"><div class="wrap">
+<h2>최신 실기 배포 모델: P4G_a_S</h2>
+<div class="figs">
+<div><div class="big hot">27.5 %</div><div class="lab">버티기 성공 (외력 중 밀림 &lt; 5 mm·5°, 1 초)</div></div>
+<div><div class="big">98 %</div><div class="lab">버튼 기준 깊이까지 눌림 (1004 / 1024)</div></div>
+<div><div class="big">96.9 %</div><div class="lab">끝까지 놓치지 않음</div></div>
+<div><div class="big">15.5 mm</div><div class="lab">누르는 동안 최대 밀림 중앙 (8.4°)</div></div>
+</div>
+<div class="panel scroll">
+<table class="key"><tbody>
+<tr><td>정책</td><td>P4G_a model_5500 (teacher) → RMA student 300 회 (<code>2026-12-10_05-10-25_P4G_a_S/model_299</code>). teacher 와 student 의 성공률이 같다 (27.5 %)</td></tr>
+<tr><td>묶음</td><td><code>deploy/bundles/P4G_a_S/</code> (bundle.json + policy.pt, TorchScript)</td></tr>
+<tr><td>실기 코드</td><td><code>deploy/policy_runner.py</code> (v6_core_rl 복사본 + P4G), 가이드 <code>deploy/README.md</code></td></tr>
+<tr><td>sim 대조</td><td><span class="tag" style="border-color:var(--ok);color:var(--ok)">같다</span> 120 step: 관측·관절 이력·손 목표 오차 1.2e-7, 전류 상한 3e-6 mA</td></tr>
+<tr><td>입력</td><td>관측 115 = 관절각 20, 속도 20, 손 목표 20, 토크 (전류 환산) 20, 촉각 0/1 18 (1050 hPa), 진행도 1, 직전 행동 16 + 관절 이력 30 step x 40</td></tr>
+<tr><td>출력</td><td>행동 16 (검지~소지) → 손 목표 = rdy_push_tip 자세 + 행동 x 0.3 rad (검지 x 2), 저역 통과 0.3. 4지 전류 300 mA</td></tr>
+<tr><td>엄지</td><td>정책 밖. 넘겨받고 2 초 뒤 규칙 push_tip 800 mA (실기 스크립트)</td></tr>
+<tr><td>실패 원인</td><td>놓침 27, 힘 5 (1024 중). 나머지 실패는 밀림이 기준을 넘음</td></tr>
+<tr><td>전류</td><td>관절 평균 엄지 29 / 검지 36 / 중지 108 / 약지 55 / 소지 35 mA (4지 합 937 mA)</td></tr>
+</tbody></table>
+</div>
+</div></section>
+
+<section class="band" id="timeline" style="background:var(--panel);border-block:1px solid var(--rule)"><div class="wrap">
+<h2>에피소드 시간표: 6 초, 앞 2 초 대기에서 이미 밀린다</h2>
+<p class="mute small">정책 step 0.05 s (20 Hz). sim 은 엄지 대신 이젝터 패들에 외력을 걸고, 실기는 규칙 엄지가 누른다. 같은 눈금.</p>
+<div class="tl">
+<div class="lane"><b>sim 학습·평가</b><div class="track">
+<div class="seg w" style="left:0;width:33.33%">대기 2 s · 몸통 외란 ≤ 2 N</div>
+<div class="seg r" style="left:33.33%;width:16.67%">외력 시작 0–0.5 s + 램프 0.5 s</div>
+<div class="seg f" style="left:50%;width:50%">외력 6–10 N 유지 (원뿔 10°, 작용점 ± 3 mm) · 성공 판정</div>
+</div></div>
+<div class="lane"><b>실기</b><div class="track">
+<div class="seg p" style="left:0;width:33.33%">정책 4지, 엄지 준비 자세</div>
+<div class="seg t" style="left:33.33%;width:66.67%">엄지 규칙 push_tip 800 mA · 정책 4지 계속</div>
+</div></div>
+<div class="axis"><span></span><div class="ticks">
+<span style="left:0">0 s · k 564</span><span style="left:33.33%">2 s · k 604</span><span style="left:50%">3 s</span><span style="left:66.67%">4 s</span><span style="left:100%">6 s · k 684</span>
+</div></div>
+</div>
+<div class="legend"><span><i style="background:color-mix(in srgb,var(--wait) 45%,var(--panel))"></i>대기</span><span><i style="background:var(--force)"></i>외력 (엄지 대신)</span><span><i style="background:var(--brick)"></i>규칙 엄지</span><span><i style="background:color-mix(in srgb,var(--ok) 30%,var(--panel))"></i>정책만</span></div>
+<div class="two" style="margin-top:22px">
+<div class="scroll"><table class="stack">
+<thead><tr><th>시각</th><th>sim</th><th>실기</th></tr></thead>
+<tbody>
+<tr><td class="sign">0 s (k 564)</td><td>저장본 복원: 실기 순서 재생의 rdy_push_tip 도착 상태 214 개 + 손 안 피펫 ± 2 mm / 3°</td><td>규칙 동작이 rdy_push_tip 도착 → <code>start_from</code></td></tr>
+<tr><td class="sign">0–2 s</td><td>4지 정책, 엄지 준비 자세. 피펫 몸통 외란 (힘 ≤ 2 N, 토크 ≤ 0.05 N·m, 1 초마다, 70 %)</td><td>4지 정책, 엄지 준비 자세</td></tr>
+<tr><td class="sign">2–3 s</td><td>이젝터에 외력: 0–0.5 s 사이 시작, 0.5 s 램프</td><td>엄지 push_tip 시작 (800 mA)</td></tr>
+<tr><td class="sign">~3–6 s</td><td>외력 다 걸림. 밀림 &lt; 5 mm·5° + 3지 접촉 ≥ 2 가 1 초 연속이면 성공 (끝내지 않음)</td><td>엄지 누름 유지, 4지 정책</td></tr>
+<tr><td class="sign">6 s (k 684)</td><td>에피소드 끝</td><td><code>runner.done</code> → 다음 규칙 동작</td></tr>
+</tbody></table></div>
+<div class="panel small">
+<p><b>실패 종료</b>: 피펫 놓침 (손에서 빠짐), 힘 초과. 세계 기울기 판정은 끔 (이 시작 자세는 피펫이 수직에서 약 80° 누워 있어 75° 기준이면 가만히 있어도 0.5 s 만에 실패, 12-10 00:10 발견).</p>
+<p><b>밀림 기준</b>: 외력 시작 순간 대비 손바닥 좌표의 피펫 위치·자세 변화.</p>
+<p style="margin:0"><b>영상 관찰</b>: 성공·실패 영상 모두 대기 2 초 동안 자세 오차가 먼저 커진다 (성공 영상 2 초에 26 mm / 32°).</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="reward"><div class="wrap">
+<h2>보상 구조: 자세 유지와 밀림 벌점이 중심, 성공 +20</h2>
+<p class="mute small">배포 모델 P4G_a 는 P4G 보상, P4G_e 는 P4Gc 보상 (열 끔, 밀림 항 강화). 매 step 합산. 밀림 s = ½ (mm / 5 + deg / 5).</p>
+<div class="panel scroll">
+<table class="stack">
+<thead><tr><th>항</th><th>식 (매 step)</th><th>구간</th><th class="n">P4G (배포)</th><th class="n">P4Gc (P4G_e)</th></tr></thead>
+<tbody>
+<tr><td>자세 유지</td><td>w·½(e<sup>−x/s</sup> + e<sup>−x/4s</sup>), 위치 s = 1 cm, 회전 s = 5°. 정답 = 그 에피소드 시작 자세</td><td>전체</td><td class="n">+0.5 / +0.5</td><td class="n">+0.5 / +0.5</td></tr>
+<tr><td>손 안 흔들림</td><td>−w·min(ω + 10 v, 5)</td><td>전체</td><td class="n">−0.05</td><td class="n">−0.05</td></tr>
+<tr><td>딸깍 판정</td><td>+w (밀림·접촉 조건이 지금 맞으면)</td><td>2 s 뒤</td><td class="n">+0.5</td><td class="n">+1.0</td></tr>
+<tr><td>밀림 벌점</td><td>−w·min(s, 15)</td><td>2 s 뒤</td><td class="n">−0.2</td><td class="n">−1.0</td></tr>
+<tr><td>6DoF 유지</td><td>+w·e<sup>−min(s, 4)</sup></td><td>2 s 뒤</td><td class="n">—</td><td class="n">+1.0</td></tr>
+<tr><td>열 제약</td><td>−w·(λ₁ ΣI²/0.3 + λ₂ 최대 관절 I²/0.1), λ 는 라그랑주 (성공률 EMA ≥ 50 % 부터 갱신)</td><td>전체</td><td class="n">−1.0</td><td class="n">끔</td></tr>
+<tr><td>성공</td><td>+w (외력 중 조건 1 초 연속)</td><td>끝</td><td class="n">+20</td><td class="n">+20</td></tr>
+<tr><td>실패</td><td>−w − 4 x 남은 step 수 (일찍 놓치는 게 버티기보다 싸지 않게)</td><td>종료 때</td><td class="n">−10</td><td class="n">−10</td></tr>
+</tbody></table>
+</div>
+<p class="small mute" style="margin-top:10px">P4G_e 는 외력 커리큘럼도 썼다: 성공률 EMA 60 % 넘으면 외력 배율 +0.05, 30 % 밑이면 −0.05 (시작 0.3). 0.65 에서 멈췄다.</p>
+</div></section>
+
+<section class="band" id="history" style="background:var(--panel);border-block:1px solid var(--rule)"><div class="wrap">
+<h2>학습 이력: 시작 상태와 판정이 세 번 바뀌어, 묶음끼리만 비교한다</h2>
+<p class="mute small">결정적 정책, 1024 에피소드. 묶음마다 시작 상태·엄지·외력·판정이 달라 묶음 사이 숫자는 비교하지 않는다.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>날짜</th><th>정책</th><th>바꾼 것</th><th class="n">성공</th><th class="n">놓침</th><th class="n">최대 밀림 중앙</th><th>판정</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="7">sprint 3 · 시작 = R14 규칙 step 564, 엄지가 실제로 누름, 기울기 75° 판정</td></tr>
+<tr><td class="sign">12-08</td><td>P4_S1</td><td>4지 π4 + 규칙 엄지</td><td class="n">0.1 %</td><td class="n">47</td><td class="n">11.6 mm</td><td>규칙 엄지가 버튼을 빗나감 (시작 피펫이 13 mm / 21° 어긋남)</td></tr>
+<tr><td class="sign">12-08</td><td>πT (piT_300)</td><td>엄지 누르기 정책</td><td class="n">0 %</td><td class="n">—</td><td class="n">9 mm</td><td>84 % 끝까지 누르지만 밀림</td></tr>
+<tr><td class="sign">12-08</td><td>P4R_ft</td><td>고정 πT 위 π4 재학습</td><td class="n">65.8 %</td><td class="n">18</td><td class="n">2.5 mm</td><td>엄지·검지 토크 합 5.7 N·m·s</td></tr>
+<tr><td class="sign">12-08</td><td>P4R3 2748</td><td>P4R 이어서</td><td class="n">72.1 %</td><td class="n">18</td><td class="n">2.5 mm</td><td>sprint 3 최고. 같은 정책이 P4F 외력에서는 0.9 %</td></tr>
+<tr class="grp"><td colspan="7">P4F · 엄지 대신 이젝터 외력 8–15 N, 원뿔 30°, 기울기 75° 판정</td></tr>
+<tr><td class="sign">12-09</td><td>P4F_a</td><td>외력 버티기 첫 학습</td><td class="n">0 %</td><td class="n">194</td><td class="n">72.8 mm</td><td>기울기 실패 632</td></tr>
+<tr><td class="sign">12-09</td><td>P4F_e 3250</td><td>남은 step 벌점 등</td><td class="n">2.7 %</td><td class="n">9</td><td class="n">20.2 mm</td><td></td></tr>
+<tr><td class="sign">12-09</td><td>P4F_f 4749</td><td>이어서</td><td class="n">0 %</td><td class="n">6</td><td class="n">—</td><td>놓치지 않음 97 %. P4G 의 출발점</td></tr>
+<tr class="grp"><td colspan="7">P4G · 시작 = 실기 순서 재생 rdy_push_tip, 외력 6–10 N 원뿔 10°, 성공 = 밀림 &lt; 5 mm·5° 1 초, 기울기 판정 끔 (평가)</td></tr>
+<tr class="dep"><td class="sign">12-09</td><td>P4G_a 5500 <span class="tag dep">배포</span></td><td>P4F_f 에서, 열 라그랑주</td><td class="n">27.5 %</td><td class="n">9</td><td class="n">—</td><td>놓침이 가장 적음</td></tr>
+<tr class="dep"><td class="sign">12-10</td><td>P4G_a_S <span class="tag dep">배포</span></td><td>student 300 회</td><td class="n">27.5 %</td><td class="n">27</td><td class="n">15.5 mm</td><td>실기 묶음</td></tr>
+<tr><td class="sign">12-09</td><td>P4G_b 5100</td><td>밀림 기준 10 mm / 8° 로 완화, λ 처음부터</td><td class="n">7.7 %</td><td class="n">—</td><td class="n">—</td><td>멈춤</td></tr>
+<tr><td class="sign">12-09</td><td>P4G_c</td><td>P4Gc 보상 (열 끔)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>P4G_d 로 바꾸며 멈춤</td></tr>
+<tr><td class="sign">12-10</td><td>P4G_d</td><td>출력 0 으로 초기화</td><td class="n">—</td><td class="n">88–91 %</td><td class="n">—</td><td>행동 0 이면 피펫이 2–4 초에 빠짐 → 버림</td></tr>
+<tr><td class="sign">12-10</td><td>P4G_e 6100</td><td>P4Gc + 외력 커리큘럼 (0.3 → 0.65)</td><td class="n">27.0 %</td><td class="n">33</td><td class="n">11.1 mm</td><td>성공은 같고 놓침 3–4 배</td></tr>
+<tr><td class="sign">12-10</td><td>P4G_e_S</td><td>student</td><td class="n">23.4 %</td><td class="n">30</td><td class="n">12.0 mm</td><td></td></tr>
+</tbody></table>
+</div>
+</div></section>
+
+<section class="band" id="next"><div class="wrap two">
+<div>
+<h2>다음: 실기에서 시작 파지를 재고, sim 을 맞춘다</h2>
+<ol>
+<li><b>실기 시험</b> (<code>deploy/README.md</code>): 정책 3–5 회, 규칙 4지만 2 회. 대기 2 초 동안 피펫이 그대로 있는지, 누를 때 밀림 mm·°, 딸깍, 놓침, 떨림, 모터 온도</li>
+<li><b>사진</b>: rdy_push_tip 에서 쥔 피펫 옆·앞·아래, push_tip 영상 → sim 시작 상태·팔 자세를 실기에 맞춤 (sim 은 R14 step 564 팔 자세)</li>
+<li><b>엄지 누르기 손보기</b> (만듦, <code>P4GPressRunner</code>): 4지 정책 + 엄지를 한 runner 로. <code>rule</code> = 2 초 뒤 자동 push_tip 800 mA, <code>tune</code> = 그 뒤 터미널 명령으로 엄지 오프셋·속도·전류를 바꿔 다시 누름. push_tip 의 엄지 J2 (75°) 는 이미 관절 한계라 J0·J3·거쳐 갈 자세로 맞춘다</li>
+<li>시작 상태를 맞춘 뒤 π4 재학습, 그다음 열 제약과 πT</li>
+</ol>
+</div>
+<div class="panel small">
+<p><b>지금 알려진 한계</b></p>
+<ul>
+<li>sim 에서 행동 0 (규칙 그대로) 이면 피펫이 2–4 초에 빠진다. 실기 규칙 동작은 쥐고 있으므로 sim 시작 파지가 실기보다 약하다는 신호</li>
+<li>sim 손끝 마찰을 2.0 으로 올려 학습 (실기 고무 보정 가정)</li>
+<li>실기 스크립트 연결은 아직: rdy_push_tip 지점에 <code>start_from</code> + 20 Hz <code>step</code> 을 넣어야 함</li>
+<li>관절 이력은 실기에서 첫 관측으로 채움 (처음 1.5 s 만 sim 과 다름)</li>
+</ul>
+</div>
+</div></section>
+
+</body>
+</html>

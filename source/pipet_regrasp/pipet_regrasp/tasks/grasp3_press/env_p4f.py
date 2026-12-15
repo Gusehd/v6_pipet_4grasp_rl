@@ -48,8 +48,9 @@ class Grasp4PressP4FEnv(Grasp3PressH3Env):
         # P4G (2026-12-09): 열 = 4지 관절별 ∑ I² dt [A²·s] (I = |τ| / 1.125). 라그랑주 제약 두 개: 4지 합 <= heat4_target, 가장 뜨거운 관절 <= hot4_target.
         # λ 는 끝난 에피소드 비용의 EMA 가 목표를 넘으면 오르고 밑돌면 내린다 (rsl_rl 은 그대로, 보상 항 heat4 가 -λ x 비용/목표)
         self.press_gate = torch.zeros(N, dtype=torch.bool, device=dev)
-        self.i2_step = torch.zeros(N, 16, device=dev)
-        self.ep_i2j = torch.zeros(N, 16, device=dev)
+        self._heat20 = bool(getattr(cfg, "heat_all20", False))         # P4H_e (12-14): 열 제약에 엄지까지 손 20 관절
+        self.i2_step = torch.zeros(N, 20 if self._heat20 else 16, device=dev)
+        self.ep_i2j = torch.zeros(N, 20 if self._heat20 else 16, device=dev)
         self.lam = torch.zeros(2, device=dev)
         self.cost_ema = torch.zeros(2, device=dev)
         self.cost_seen = False
@@ -100,11 +101,27 @@ class Grasp4PressP4FEnv(Grasp3PressH3Env):
         tau = self.robot.data.applied_torque.torch[:, self.hand_idx[4:20]] if isinstance(self.hand_idx, list) else self.robot.data.applied_torque.torch[:, self.hand_idx][:, 4:20]
         self.cur4_a = tau.abs().sum(-1) / 1.125
         self.press_gate = (s >= 0.95) & (self.f_mag > 0.0)
-        self.i2_step = (tau.abs() / 1.125).square() * self.step_dt
+        tg = getattr(self.cfg, "thumb_gate_s", 0.0)                        # P4GT: 외력 없이 엄지가 누른다 -> 엄지가 push_tip 에 닿을 시각부터 판정
+        if tg > 0:
+            self.press_gate = k >= self.n_policy + tg / self.step_dt
+        tau_h = self.robot.data.applied_torque.torch[:, self.hand_idx] if self._heat20 else tau
+        self.i2_step = (tau_h.abs() / 1.125).square() * self.step_dt
         self.ep_i2j += self.i2_step
         self.ep_cur4 += self.cur4_a
         self.ep_fn += f.norm(dim=-1)
         self.ep_n4 += 1.0
+        # P4H (2026-12-10): 버튼 누르는 점의 손바닥 좌표 위치. 에피소드 첫 정책 step 값 (= 실기 규칙 rdy_push_tip 쥐기) 을 기준으로 얼마나 옮겨졌나 -> 보상 face_hold
+        if getattr(self.cfg.rewards, "w_face_hold", 0.0) > 0 or getattr(self.cfg, "track_face", False):
+            from pipet_regrasp.click import PRESS_FACE, quat_conj
+            pp, pq = self.pipette_pose()
+            fo = self.press_face_env if self.press_face_env is not None else torch.tensor(PRESS_FACE[self.click_cfg["press_joint"]][0], device=self.device).expand_as(pp)
+            palm_p, palm_q = self.body_pos(self.palm_body), self.body_quat(self.palm_body)
+            fp = quat_apply(quat_conj(palm_q), pp + quat_apply(pq, fo) - palm_p)
+            if not hasattr(self, "face0"):
+                self.face0 = fp.clone()
+            first = self.episode_length_buf <= self._k0() + 1
+            self.face0 = torch.where(first[:, None], fp, self.face0)
+            self.face_err_mm = (fp - self.face0).norm(dim=-1) * 1e3
 
     def _reset_idx(self, env_ids):
         if env_ids is None:
@@ -115,6 +132,8 @@ class Grasp4PressP4FEnv(Grasp3PressH3Env):
             n = self.ep_n4[ids].clamp(min=1)
             cur, fn = float((self.ep_cur4[ids] / n).mean()), float((self.ep_fn[ids] / n).mean())
             succ_now = self.success[ids].float().mean()                  # super 가 success 를 지우기 전에
+            alive_now = (self.fail_reason[ids] == 0).float().mean()      # P4H_c: 실패 없이 끝까지 간 비율 (super 가 지우기 전에)
+            alive_pr = ((self.fail_reason[ids] == 0) & (self.btn_max[ids] >= self.click_cfg["pressed_m"])).float().mean()   # P4H_c2: 끝까지 + 버튼 10 mm
         super()._reset_idx(ids)
         if ready and len(ids):
             if "log" in self.extras:
@@ -145,8 +164,40 @@ class Grasp4PressP4FEnv(Grasp3PressH3Env):
                 if "log" in self.extras:
                     self.extras["log"]["task/force_level"] = self.f_level
                     self.extras["log"]["task/curr_ema"] = self.curr_ema
+            pc = getattr(self.cfg, "pose_curr", None)                  # P4H_b2 (12-11): 손 안 자세 실패 기준 커리큘럼 (최소 배율, 성공 EMA 문턱, 배율 곱)
+            if pc:
+                if not hasattr(self, "pose_scale"):
+                    self.pose_scale, self.pose_ema = 1.0, 0.0
+                on = getattr(self.cfg, "pose_curr_on", "success")
+                met = alive_now if on == "alive" else (alive_pr if on == "alive_pressed" else succ_now)
+                self.pose_ema = 0.98 * self.pose_ema + 0.02 * float(met)
+                if self.pose_ema > pc[1] and self.pose_scale > pc[0]:
+                    self.pose_scale, self.pose_ema = max(pc[0], self.pose_scale * pc[2]), 0.75 * pc[1]
+                elif len(pc) > 3 and self.pose_ema < pc[3] and self.pose_scale < 1.0:   # P4H_c2: 누르기를 포기하면 기준을 다시 풂
+                    self.pose_scale, self.pose_ema = min(1.0, self.pose_scale / pc[2]), 0.5 * (pc[1] + pc[3])
+                if "log" in self.extras:
+                    self.extras["log"]["task/pose_lim_mm"] = self.cfg.max_pose_mm * self.pose_scale
+                    self.extras["log"]["task/pose_ema"] = self.pose_ema
             self.ep_i2j[ids] = 0.0
             self.ep_cur4[ids] = 0.0
             self.ep_fn[ids] = 0.0
             self.ep_n4[ids] = 0.0
             self._sample_press(ids)
+
+    def _actor_hook(self, actor):
+        """P4GT (2026-12-10): 실기 P4GPressRunner 와 같게, 딸깍 구간 (k >= n_policy) 에서 정책이 보는 엄지 값을 그 직전 값으로 고정.
+        actor 115 = q 0:20, qd 20:40, 목표 40:60, τ 60:80, 촉각 80:98 (엄지 80:83), 진행도 98, 직전 행동 99:115."""
+        if not getattr(self.cfg, "freeze_thumb_obs", False):
+            return actor
+        if not hasattr(self, "_thumb_frz"):
+            self._thumb_frz = torch.zeros(self.num_envs, 4 * 4 + 3, device=self.device)
+        cols = list(range(0, 4)) + list(range(20, 24)) + list(range(40, 44)) + list(range(60, 64)) + list(range(80, 83))
+        k = self.episode_length_buf
+        before = k <= self.n_policy
+        cur = actor[:, cols]
+        self._thumb_frz = torch.where(before[:, None], cur, self._thumb_frz)
+        frz = self._thumb_frz.clone()
+        frz[:, 4:8] = 0.0                                                   # 엄지 속도 0
+        out = actor.clone()
+        out[:, cols] = torch.where(before[:, None], cur, frz)
+        return out

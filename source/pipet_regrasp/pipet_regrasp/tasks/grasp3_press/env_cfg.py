@@ -9,7 +9,7 @@ from isaaclab.utils.configclass import configclass
 
 from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
 
-from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4RRewards, PTRewards
+from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4RRewards, PTRewards
 from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
 
 _DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
@@ -865,3 +865,129 @@ class Grasp3PressH1q4EnvCfg(Grasp3PressH1q3EnvCfg):
     H1q3 끝 -> π3 ∥ H2t 체인: π2 행동 0 이면 99.5 % 생존 (π3 은 잘 받음), π2 를 켜면 45.9 % / 성공 0 % — 엄지 접촉 1 % (snap_pi1 76 %) 등 엄지·검지 상태가 π2 학습 분포 밖.
     task `Pipet-Grasp3Press-H1q4-Direct-v0`."""
     h1q_squeeze_ti_rmax: float = 0.15
+
+
+@configclass
+class Grasp4PressP4GTEnvCfg(Grasp4PressP4GEnvCfg):
+    """P4GT (2026-12-10, 평가·영상용): 실기에 올릴 'P4G 정책 + 규칙 엄지 누르기' 를 sim 에서 그대로.
+    - 외력 끔. 엄지가 딸깍 구간에 rdy_push_tip -> push_tip (0.5 s, 800 mA) 으로 실제로 누른다
+    - 정책이 보는 엄지 값 (관절각·속도·목표·τ·촉각) 은 누르기 직전 값으로 고정 (deploy/policy_runner.py P4GPressRunner 와 같다)
+    - 성공 판정 구간 = 딸깍 시작 + thumb_gate_s 부터 (엄지가 다 내려온 뒤)"""
+    p4f_force_n: tuple = (0.0, 0.0)
+    click_ref_thumb: str | None = "push_tip"
+    click_ref_scale: float = 1.0
+    freeze_thumb_obs: bool = True
+    thumb_gate_s: float = 0.5
+
+
+@configclass
+class Grasp4PressP4HEnvCfg(Grasp4PressP4GEnvCfg):
+    """P4H (2026-12-10 초안, 사용자 결정: 엄지·검지 제로베이스, 3지 residual, 정책 하나 처음부터. 보상은 같이 다듬는다).
+    실기 12-10: P4G_a_S 는 잘 쥐었지만 버튼을 엄지에 너무 가깝게 끌어와 엄지로 못 누름 -> 외력 대신 엄지가 실제로 누르고, 성공 = 버튼 실제 깊이.
+    - 행동 20: 엄지·검지 8 관절 = 자유 (목표 += a x free_delta_rad, 시작은 rdy_push_tip 쥐기), 중지·약지·소지 12 = 규칙 자세 + a x 0.3 rad
+    - 외력 0, 엄지 전류 = 기다림 300 mA (규칙) / 딸깍 구간 800 mA. 엄지 규칙 참조 (push_tip) 끔
+    - 성공 = 버튼 10 mm (configs/click.yaml) + 밀림 < 5 mm·5° + 3지 접촉, 1 s 연속 (버튼 깊이 봄)
+    - 열 라그랑주 끔 (토크 제곱 벌점으로)"""
+    rewards: RewardsCfg = P4HRewards()
+    policy_fingers: str = "all"
+    act_four_only: bool = False
+    residual_index_scale: float = 1.0
+    free_joints: tuple = (0, 1, 2, 3, 4, 5, 6, 7)
+    free_delta_rad: float = 0.05
+    p4f_force_n: tuple = (0.0, 0.0)
+    click_ref_thumb: str | None = None
+    click_ref_scale: float = 0.0
+    succ_no_button: bool = False
+    heat4_target: float = 0.0
+    track_face: bool = True
+    start_push3_deg: float = 0.0    # P4H_c (12-11): > 0 이면 첫 step 에 3지 막힌 관절 목표를 이만큼 더 넘김 (실기 push_deg 흉내, 시작 쥐기를 실기처럼 단단히)
+
+
+@configclass
+class Grasp4PressP4HbEnvCfg(Grasp4PressP4HEnvCfg):
+    """P4H_b (2026-12-11 아침, 사용자: '너가 리워드 조정해서 다시'). P4H_a 결과 (teacher 60.1 %, student 41.3 %):
+    대기 2 s 동안 피펫을 손 안에서 42 mm·17° 돌려 놓고 (밀림은 누르기 구간 시작 기준이라 안 잡힘) 누르는 동안 밀림 4.9 mm·5.1° 로 기준에 걸림.
+    - 손 안 자세 (에피소드 시작 대비) 실패 기준 커리큘럼 60 mm·30° -> 20 mm·10° (원인 2 로 셈)
+    - 보상 P4HbRewards: 자세 유지 0.5 -> 1.0 (위치·자세 각각), 누르는 동안 밀림 벌점 0.25 -> 1.0
+    - 대기 구간에 미리 누르는 것은 허용 (이 구간 자체가 rdy_push_tip -> push_tip 누르기)"""
+    rewards: RewardsCfg = P4HbRewards()
+    max_pose_mm: float | None = 60.0
+    max_pose_deg: float = 30.0
+    pose_curr: tuple | None = (0.33, 0.45, 0.93)
+    # 12-11 09:36 첫 시도 (고정 25 mm·12°): 에피소드 99.9 % 가 4 step 만에 실패, 40 회 동안 안 늘어남.
+    # 행동 0 이면 시작 자세의 엄지·검지 접촉력 0 N (중지 1.4 N 만) 이라 4 s 안에 66 % 놓침 -> 정책은 처음부터 엄지·검지로 다시 쥐어야 하고 그때 피펫이 돈다.
+    # -> 60 mm·30° 에서 시작, 성공 EMA > 0.45 면 배율 x 0.93, 최소 0.33 (20 mm·10°)
+
+
+@configclass
+class Grasp4PressP4HcEnvCfg(Grasp4PressP4HEnvCfg):
+    """P4H_c (2026-12-11 저녁, 주말 학습. 사용자: 실기 rdy_push_tip 쥐기는 완벽, 월요일 실기).
+    원인: sim 시작 (snap_ces_rdy) 은 엄지 0 / 검지 0 / 중지 1.4 / 약지 0 / 소지 0.35 N 으로 헐거워 행동 0 이면 4 s 에 66 % 놓침 ->
+    P4H_a·b 정책이 처음부터 다시 쥐며 피펫을 37–42 mm·17° 돌림. 실기 규칙에는 wait_arrive push_deg (막힌 관절 목표 15° 더) 가 있어 단단히 쥔다.
+    - 첫 step 에 3지 막힌 관절 목표를 start_push3_deg 만큼 더 (값은 행동 0 sweep 으로 고름)
+    - 보상 P4HcRewards (사용자와 정함: click_ok 2.0, success 30, 자세 0.5, 밀림 1.0), 손 안 자세 실패 커리큘럼 60 mm·30° -> 30 mm·15° (끝까지 버틴 비율로 조임)
+    - 처음부터 학습"""
+    rewards: RewardsCfg = P4HcRewards()
+    start_push3_deg: float = 10.0
+    max_pose_mm: float | None = 60.0
+    max_pose_deg: float = 30.0
+    pose_curr: tuple | None = (0.5, 0.7, 0.93)
+    pose_curr_on: str = "alive"
+    # 12-11 20:16 첫 시도 (고정 30 mm·15°): 처음부터 학습하는 정책이 엄지·검지로 피펫을 쳐서 98 % 가 1.8 s 안에 실패, 36 step 에서 정체.
+    # 행동 0 도 1.5 s 에 11° 돈다 (시작이 헐거움: 약지가 안 닿음, 3지 넘겨 밀기 15° 로도 놓침 66 % 그대로).
+    # -> 사용자 동의 (20:50): 커리큘럼 60 mm·30° 에서 시작, 실패 없이 끝까지 간 비율 EMA > 0.7 이면 x 0.93, 최소 0.5 배 (30 mm·15°)
+    # 21:00 처음부터 + 커리큘럼도 65 회 동안 나빠짐 (길이 47 -> 33, 실패 98 %) -> 사용자: P4H_a model_1900 에서 이어서 (chain CLI --resume)
+
+
+@configclass
+class Grasp4PressP4Hc2EnvCfg(Grasp4PressP4HcEnvCfg):
+    """P4H_c2 (2026-12-11 23:00, 22:30 제안 뒤 답 없어 추천안대로 진행): P4H_c (P4H_a 이어받기) 가 자세는 26 mm·8.7° 로 좋아졌지만
+    버튼을 거의 안 누름 (0.1 %), 기준 36 mm 에서 멈춤. -> 조임 조건 = '끝까지 + 버튼 10 mm' 비율 EMA > 0.6 이면 x 0.93 (최소 0.5 = 30 mm·15°),
+    < 0.3 이면 / 0.93 로 다시 풂 (최대 60 mm·30°). P4H_c model_2200 에서 이어서"""
+    pose_curr: tuple | None = (0.5, 0.6, 0.93, 0.3)
+    pose_curr_on: str = "alive_pressed"
+
+
+@configclass
+class Grasp4PressP4HdEnvCfg(Grasp4PressP4HEnvCfg):
+    """P4H_d (2026-12-12 09:40, 사용자: "성공 가정하에 피펫 위치는 크게 상관없다. 누를 때 피펫이 안 움직이는지가 중요", 실기 모션은 이미 단단히 잡음).
+    P4H_b·c·c2 의 '시작 대비 손 안 자세' 실패·보상은 잘못 잡은 목표였음 (c2: 눌림 0~6 %, 성공 0 %) -> 뺌.
+    P4H_a 설정 (start_push3 0, 자세 실패 없음) 에 보상만 P4Hd (성공 30, click_ok 2.0, 누를 때 밀림 1.0, 자세 보상 0). P4H_a model_1900 에서 이어서"""
+    rewards: RewardsCfg = P4HdRewards()
+
+
+@configclass
+class Grasp4PressP4Hd2EnvCfg(Grasp4PressP4HdEnvCfg):
+    """P4H_d2 (2026-12-12 15:00, 사용자: "유지하는 시간은 크게 안 중요, 눌린 깊이가 중요"). P4H_d 가 밀림 벌점을 피하려 짧게 눌러
+    (유지 0.62 s) 성공 조건 hold_s 1 s 에 걸림 (학습 중 성공 21 %). -> 성공 연속 유지 1.0 s -> 0.1 s (10 mm + 밀림 + 3지 접촉은 그대로).
+    P4H_d 마지막 checkpoint 에서 이어서"""
+    succ_hold_s: float | None = 0.1
+
+
+@configclass
+class Grasp4PressP4Hd3EnvCfg(Grasp4PressP4Hd2EnvCfg):
+    """P4H_d3 (2026-12-12 저녁, 안 B): P4H_d2 가 대기 구간에 버튼을 미리 5.8 mm 눌러 (딸깍 시작부터 재는 밀림을 피함)
+    '딸깍 시작 때 5 mm 이상 눌림 = 성공 아님' 규칙에 걸려 성공 35 -> 18 %. -> 언제 눌러도 됨 (그 규칙 끔, 미리 누르기 벌점 0),
+    대신 밀림 기준 자세 = 버튼이 press_onset_mm 넘게 움직인 첫 순간 (대기 구간이면 그때, 아니면 딸깍 시작). 성공 유지 0.1 s 그대로"""
+    rewards: RewardsCfg = P4Hd3Rewards()
+    press_onset_mm: float | None = 1.0
+
+
+@configclass
+class Grasp4PressP4Hd4EnvCfg(Grasp4PressP4Hd3EnvCfg):
+    """P4H_d4 (2026-12-13 사용자 동의): P4H_d3 + 대기 중 미리 누르기 버릇 억제 (보상만: 미리 누름 0.5, 누르기 시작부터 밀림 1.0)"""
+    rewards: RewardsCfg = P4Hd4Rewards()
+
+
+@configclass
+class Grasp4PressP4HeEnvCfg(Grasp4PressP4Hd2EnvCfg):
+    """P4H_e (2026-12-14 저녁): P4H_d2 + 토크 벌점 -> 라그랑주 전류 제약 (엄지 포함 손 20 관절). 바꾼 것 하나 (보상의 전류 항).
+    실기 규칙 30 회 (11-11) 누르기 6 s: 5지 ∑I²dt 1.77 A²s, 가장 뜨거운 관절 0.99 -> 목표 x 0.8 ("룰보다 전류 덜").
+    λ 는 성공률 EMA 0.4 넘은 뒤에만 움직임. sim 과 실기 전류는 같은 세계가 아니라 목표는 근사 (추측)"""
+    rewards: RewardsCfg = P4HeRewards()
+    heat_all20: bool = True
+    heat4_target: float = 1.4
+    hot4_target: float = 0.8
+    lam_lr: float = 0.002
+    lam_max: float = 5.0
+    lam_gate_succ: float = 0.4

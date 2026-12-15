@@ -609,3 +609,125 @@ gym.register(
         "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
     },
 )
+
+
+gym.register(
+    id="Pipet-Grasp4Press-P4GT-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4GTEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+
+gym.register(
+    id="Pipet-Grasp4Press-P4H-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hb-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HbEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hc-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HcEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hc2-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hc2EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hd-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HdEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hd2-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hd2EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hd3-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hd3EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hd4-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hd4EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4He-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HeEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)

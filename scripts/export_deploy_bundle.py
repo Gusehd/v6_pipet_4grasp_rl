@@ -117,11 +117,14 @@ def main():
                  push={"tol_deg": c.push_tol_deg, "move_deg": c.push_move_deg, "stall_steps": int(c.push_stall_steps), "step_deg": c.push_step_deg, "cap_deg": float(u.push_cap_deg)})
     b.update(act_four_only=bool(getattr(c, "act_four_only", False)), residual_index_scale=float(getattr(c, "residual_index_scale", 1.0)),
              residual_thumb_scale=float(getattr(c, "residual_thumb_scale", 1.0)))
+    b.update(free_joints=[int(j) for j in getattr(c, "free_joints", ())], free_delta_rad=float(getattr(c, "free_delta_rad", 0.0)),   # P4H (12-11)
+             start_push3_deg=float(getattr(c, "start_push3_deg", 0.0)))
     snap = getattr(u, "snap", None)
     if snap is not None:                                                 # P4G 등 저장본에서 시작하는 env (2026-12-10): 넘겨받는 시각·상태
         S = {k: v.cpu() for k, v in snap.items()}
         ks = int(u.k_start)
-        b.update(k_snap=ks, snap_hand_target=L(S["hand_target"].mean(0)), snap_ref_delta=L(S["ref_delta"].mean(0)), snap_push_off=L(S["push_off"].mean(0)),
+        b.update(push_tip_rad=L(torch.as_tensor(u.demo.hand_rad("push_tip"), dtype=torch.float32)),   # 실기 규칙 엄지 누르기 자세 (P4GPressRunner)
+                 k_snap=ks, snap_hand_target=L(S["hand_target"].mean(0)), snap_ref_delta=L(S["ref_delta"].mean(0)), snap_push_off=L(S["push_off"].mean(0)),
                  snap_goal_ma=L(S["goal_ma"].mean(0)))
         r0 = u.ref[ks + 1].cpu()
         print("[bundle] 저장본 시작 k=%d | 저장본 손 목표 퍼짐 최대 %.2e rad | ref[k+1] - 저장본 목표 (검지~소지) 최대 %.3f rad, 엄지 %.3f | ref_delta 최대 %.3f, push_off 최대 %.3f | relax_w %.2f push_w %.2f (k+1)"

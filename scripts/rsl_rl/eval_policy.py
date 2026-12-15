@@ -289,6 +289,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             tr_pp = torch.full((T, N, 7), float("nan"), device=u.device)
             tr_pj = torch.full((T, N, u.pip.data.joint_pos.torch.shape[1]), float("nan"), device=u.device)
             tr_tc = torch.full((T, N, u.n_tact), float("nan"), device=u.device)
+            tr_tv = torch.full((T, N, 3), float("nan"), device=u.device)    # 12-10: 엄지 끝 -> 버튼 누르는 점 (손바닥 좌표) [m]
         obs = env.get_observations()
         with torch.inference_mode():
             for it in range(T):
@@ -317,6 +318,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                     tr_pp[it] = torch.where(lv, pp, tr_pp[it])
                     tr_pj[it] = torch.where(lv, u.pip.data.joint_pos.torch, tr_pj[it])
                     tr_tc[it] = torch.where(lv, (obs["policy"][:, 80:80 + u.n_tact] > 0.5).float(), tr_tc[it])   # 정책이 보는 촉각 (0/1)
+                    from pipet_regrasp.click import PRESS_FACE, quat_apply, quat_conj
+                    _pp, _pq = u.pipette_pose()
+                    _f = u.press_face_env if u.press_face_env is not None else torch.tensor(PRESS_FACE[u.click_cfg["press_joint"]][0], device=u.device).expand_as(_pp)
+                    _tv = quat_apply(quat_conj(u.body_quat(u.palm_body)), _pp + quat_apply(_pq, _f) - u.body_pos(u.thumb_tip))
+                    tr_tv[it] = torch.where(lv, _tv, tr_tv[it])
                     if hasattr(u, "w_force"):
                         tr_wf[it] = torch.where(live, u.w_force.norm(dim=-1), tr_wf[it])
                         tr_wt[it] = torch.where(live, u.w_torque.norm(dim=-1), tr_wt[it])
@@ -356,11 +362,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         print("부드러움: 행동 변화율 %.4f (↓) | 행동 2 차 차분 %.4f (↓) | 손 관절 속도 %.3f rad/s (↓)" % (np.nanmean(r["action_rate"]), np.nanmean(r["action_acc"]), np.nanmean(r["joint_speed"])))
         pr = r["press_s"] > 0                                                # 딸깍 진단: 기준 깊이까지 눌린 에피소드에서 어떤 조건이 깨지나
         if pr.any():
-            print("딸깍 진단 (기준 깊이까지 눌린 %d 개): 눌린 시간 중앙 %.2f s | 밀림 최대 중앙 %.1f mm (기준 5), %.1f° (기준 5) | 밀림 조건 통과 %.1f %% | 3지 접촉 >= 2 통과 %.1f %% | 시작 때 안 눌림 %.1f %%"
-                  % (pr.sum(), np.median(r["press_s"][pr]), np.median(r["click_slip_mm"][pr]), np.median(r["click_slip_deg"][pr]),
+            lab = "판정 구간 (외력·엄지 시각 기준, 버튼 깊이 아님) 에 들어간" if getattr(u.cfg, "succ_no_button", False) else "기준 깊이까지 눌린"   # 12-10: P4G 는 pr = press_gate
+            print("딸깍 진단 (%s %d 개): 눌린 시간 중앙 %.2f s | 밀림 최대 중앙 %.1f mm (기준 5), %.1f° (기준 5) | 밀림 조건 통과 %.1f %% | 3지 접촉 >= 2 통과 %.1f %% | 시작 때 안 눌림 %.1f %%"
+                  % (lab, pr.sum(), np.median(r["press_s"][pr]), np.median(r["click_slip_mm"][pr]), np.median(r["click_slip_deg"][pr]),
                      100 * ((r["click_slip_mm"][pr] < 5) & (r["click_slip_deg"][pr] < 5)).mean(), 100 * (r["click_contacts"][pr] >= 2).mean(),
                      100 * float((u.click_btn0 < 0.5 * u.click_cfg["pressed_m"]).float().mean()) if False else float("nan")))
         # 눌림 기준별 성공 (성공 판정은 configs/click.yaml 기준 + 나머지 조건, 다른 깊이는 그 에피소드의 이젝터 최대로 근사)
+        print("버튼 실제 깊이 (에피소드 최대): 중앙 %.1f mm, 90 %% %.1f mm, 기준 %.0f mm 도달 %.1f %%" % (np.median(r["btn_mm"]), np.percentile(r["btn_mm"], 90), u.click_cfg["pressed_m"] * 1e3, 100 * (r["btn_mm"] >= u.click_cfg["pressed_m"] * 1e3 - 1e-6).mean()))
         print("눌림 기준별 성공:", {f"{t} mm": "%.1f %%" % (100 * (ok & (r["btn_mm"] >= t)).mean()) for t in (2.5, 5.0, 7.5, 10.0)})
         # 랜덤화 구간별 성공률·전류 (값이 퍼져 있는 것만, 3 구간)
         for k in sorted(r):
@@ -381,7 +389,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             out = os.path.join(log_dir, "pose_traj_%d%s.npz" % (N, ("_" + tag) if tag else ""))
             nT = it + 1
             np.savez_compressed(out.replace("pose_traj_", "p4_traj_"), jq=tr_jq[:nT].cpu().numpy(), rp=tr_rp[:nT].cpu().numpy(), pp=tr_pp[:nT].cpu().numpy(),
-                                pj=tr_pj[:nT].cpu().numpy(), tact=tr_tc[:nT].cpu().numpy(), btn=tr_b[:nT].cpu().numpy(), k=tr_k[:nT].cpu().numpy(),
+                                pj=tr_pj[:nT].cpu().numpy(), tact=tr_tc[:nT].cpu().numpy(), tipvec=tr_tv[:nT].cpu().numpy(), btn=tr_b[:nT].cpu().numpy(), k=tr_k[:nT].cpu().numpy(),
                                 ff=tr_f[:nT].cpu().numpy(), p=tr_p[:nT].cpu().numpy(), q=tr_q[:nT].cpu().numpy(), success=r["success"], fail=r["fail"],
                                 n_policy=u.n_policy, step_dt=u.step_dt, pressed_m=u.click_cfg["pressed_m"], tp=u.pose_tp.expand(N, 3).cpu().numpy(), tq=u.pose_tq.expand(N, 4).cpu().numpy())
             np.savez_compressed(out, p=tr_p.cpu().numpy(), q=tr_q.cpu().numpy(), btn=tr_b.cpu().numpy(), k=tr_k.cpu().numpy(), n3=tr_c.cpu().numpy(), ff=tr_f.cpu().numpy(), h3=tr_h3.cpu().numpy(), t3=tr_t3.cpu().numpy(), wf=tr_wf.cpu().numpy(), wt=tr_wt.cpu().numpy(),

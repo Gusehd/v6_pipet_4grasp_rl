@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>엄지 누르기 지금 상황</title>
+<meta name="claude:search" content="로봇 손 피펫 누르기 강화학습 과제의 지금 상황과 문제를 처음부터 풀어 쓴 정리 문서. 6 초 에피소드 시간 막대 위에 문제가 생기는 지점을 표시하고, 학습 조건과 실기 조건의 차이, 실기에서 본 쥐는 자리 문제를 포함한 문제 여섯 가지와 증거, 재학습 방향, 용어 풀이를 담았다. 흰 바탕에 검정과 빨강을 쓴 시간표 같은 상황 보고서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status write-up for someone who lost the thread, plain and calm
+   IDEA a Swiss timetable: the 6-second episode is the line, problems are stops on it
+   PICTURE a full-width 6 s episode bar with phases, red markers where things break, and the 27.5 -> 3.4 drop beside it
+   COLOUR white, black, signal red #e4002b for trouble, one grey; night #0e0e0e
+   TYPE Archivo 112/800 for numerals + Noto Sans KR
+   LAYOUT title and conclusion across the top, timeline full width below, then sections in one reading column with wide tables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f0f0f0);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#2e2e2e);--soft:light-dark(#f3f3f3,#191919);--red:light-dark(#e4002b,#ff4d5e);--ok:light-dark(#111,#f0f0f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.top{border-top:10px solid var(--ink)}
+h1{font:900 clamp(32px,4.6vw,50px)/1.08 "Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance;max-width:20em}
+h2{font:900 clamp(24px,2.6vw,30px)/1.2 "Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;max-width:60ch}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.red{color:var(--red)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0;border-top:2px solid var(--ink);margin-top:26px}
+.figs div{padding:14px 16px 6px 0;border-right:1px solid var(--line)}
+.figs div:last-child{border-right:0}
+.figs b{display:block;font-size:clamp(30px,4vw,44px);line-height:1.05;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mute)}
+.tl{margin-top:10px}
+.bar{display:flex;height:64px;border:2px solid var(--ink)}
+.seg{position:relative;display:flex;align-items:center;padding:0 10px;font-size:14px;font-weight:700;border-right:2px solid var(--ink);overflow:hidden;white-space:nowrap}
+.seg:last-child{border-right:0}
+.s1{flex:2;background:var(--soft)}
+.s2{flex:.5;background:var(--ink);color:var(--bg)}
+.s3{flex:3.5;background:repeating-linear-gradient(135deg,var(--soft) 0 8px,transparent 8px 16px)}
+.ticks{position:relative;height:22px;font-size:13px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.marks{position:relative;height:auto;min-height:20px}
+.pins{display:grid;grid-template-columns:2fr .5fr 3.5fr;gap:0;margin-top:4px}
+.pin{border-left:3px solid var(--red);padding:4px 10px 4px 10px;font-size:14px;line-height:1.45}
+.pin b{color:var(--red)}
+.pins .pin:nth-child(2){border-left-color:var(--ink)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:8px}
+.card{border-top:4px solid var(--ink);padding-top:12px}
+.card.bad{border-top-color:var(--red)}
+.card .big{font-size:clamp(40px,6vw,64px);line-height:1}
+.card ul{margin:8px 0 0;padding-left:18px}
+.card li{margin-bottom:4px}
+.shot{margin:22px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.shot figure{margin:0}
+.shot img{width:100%;display:block;border:1px solid var(--line)}
+.shot figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.prob{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:0 18px;padding:20px 0;border-top:1px solid var(--line)}
+.prob .n{font-size:44px;line-height:1;color:var(--red)}
+.prob.low .n{color:var(--mute)}
+.prob dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:4px 14px;margin:8px 0 0}
+.prob dt{color:var(--mute);font-size:14px;padding-top:2px}
+.prob dd{margin:0}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1.5px solid currentColor;margin-left:8px;vertical-align:3px;white-space:nowrap}
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:10px;border:2px solid var(--ink)}
+.chain div{padding:14px;border-right:2px solid var(--ink);font-size:15px;position:relative}
+.chain div:last-child{border-right:0;background:var(--red);color:#fff}
+.chain b{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.chain div:last-child b{color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500;border-bottom:2px solid var(--ink)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+ol.steps li::before{content:counter(s);font:800 26px/1 "Archivo",sans-serif;font-stretch:112%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.links a{color:var(--ink);font-weight:700}
+.alt{background:var(--soft)}
+@media(max-width:760px){.cmp,.shot,.two{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:minmax(0,1fr)}.chain div{border-right:0;border-bottom:2px solid var(--ink)}.chain div:last-child{border-bottom:0}}
+@media(max-width:600px){.pins{grid-template-columns:minmax(0,1fr)}.pins .pin{margin-bottom:6px}.seg{font-size:12px;padding:0 6px}.s2 span{display:none}.prob{grid-template-columns:minmax(0,1fr)}.prob .n{font-size:34px;margin-bottom:6px}.prob dl{grid-template-columns:minmax(0,1fr)}.prob dt{padding-top:6px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--mute)}}
+</style>
+</head>
+<body>
+
+<section class="band top">
+<div class="wrap">
+<h1>외력만 버티게 배우니, 엄지로 누를 수 없는 자리에 쥐었다</h1>
+<p class="lead"><b>실기 (12-10)</b>: P4G_a_S 는 피펫을 잘 쥐었지만, 버튼을 엄지에 너무 가깝게 끌어와 엄지로 누를 수 없는 자리에 두었다. 학습 때는 엄지 대신 버튼에 <b>외력</b>을 걸었고, 실기에서는 <b>엄지가 직접</b> 누른다. 실기처럼 엄지가 누르게 sim 을 바꿔 보니 엄지가 버튼이 아니라 <b>피펫 몸통</b>을 눌렀고, 그 힘에 피펫이 손 안에서 밀려 성공이 27.5 % 에서 3.4 % 로 떨어졌다.</p>
+<div class="figs">
+<div><b class="num">27.5<small style="font-size:.5em">%</small></b><span>학습 조건 성공 (외력)</span></div>
+<div><b class="num red">3.4<small style="font-size:.5em">%</small></b><span>실기 조건 성공 (엄지가 누름)</span></div>
+<div><b class="num">0<small style="font-size:.5em">%</small></b><span>영상 속 버튼 깊이</span></div>
+<div><b class="num">15<small style="font-size:.5em"> mm</small></b><span>누르는 동안 피펫 밀림 (중앙값, 기준 5)</span></div>
+</div>
+<p class="mute" style="font-size:14px;margin-top:10px">정책 P4G_a_S, 결정적 평가 1024 에피소드, 2026-12-10.</p>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<h2>6 초 에피소드에서 어디가 틀어지나</h2>
+<p class="mute">정책이 맡는 구간은 실기 순서의 rdy_push_tip (누르기 준비 자세) 도착부터 6 초다. 검지~소지 16 관절이 정책, 엄지는 규칙 동작.</p>
+<div class="tl">
+<div class="bar">
+<div class="seg s1">기다림 2 s</div>
+<div class="seg s2"><span>엄지 내려옴</span></div>
+<div class="seg s3">누르기 유지 3.5 s</div>
+</div>
+<div class="ticks"><span style="left:0">0 s</span><span style="left:33.3%">2.0</span><span style="left:41.7%">2.5</span><span style="left:100%">6.0 s</span></div>
+<div class="pins">
+<div class="pin"><b>문제 3</b> 엄지가 닿기도 전에 피펫이 이미 9~26 mm 어긋남. sim 에서 처음 쥐는 힘이 약하다.</div>
+<div class="pin">0.5 s, 800 mA 로 push_tip 까지</div>
+<div class="pin"><b>문제 2</b> 엄지가 버튼 대신 몸통을 약 12 N 으로 밂 → 피펫이 15 mm 밀림 → 성공 판정 (5 mm) 실패. <b>문제 4</b> 그동안 촉각은 거의 늘 0.</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>학습 조건과 실기 조건이 달랐다</h2>
+<div class="cmp">
+<div class="card">
+<h3>학습 때 (P4G)</h3>
+<div class="big num">27.5%</div>
+<ul>
+<li>엄지는 준비 자세에 <b>가만히</b> 있다</li>
+<li>대신 버튼 윗면 한 점에 <b>외력 6~10 N</b>을 건다 (방향 10°, 위치 ±3 mm)</li>
+<li>외력은 늘 버튼 위를 정확히 누른다</li>
+</ul>
+</div>
+<div class="card bad">
+<h3>실기처럼 (P4GT, 오늘 새로 만든 평가)</h3>
+<div class="big num red">3.4%</div>
+<ul>
+<li>엄지가 실제로 0.5 s 동안 push_tip 까지 내려와 <b>800 mA</b>로 누른다</li>
+<li>외력은 없다</li>
+<li>정책에 보이는 엄지 값은 누르기 직전 값으로 고정한다 (실기 코드와 같게)</li>
+<li>엄지가 <b>버튼이 아니라 몸통</b>에 닿는다</li>
+</ul>
+</div>
+</div>
+<p style="margin-top:18px">외력 학습은 "엄지가 버튼을 제대로 누른다" 는 가정 위에 있었다. 그 가정이 sim 에서 깨져 있으니 4지가 버티는 법을 아무리 잘 배워도 실기 조건에서는 성공하기 어렵다.</p>
+<div class="shot">
+<figure><img src="f0.jpg" alt="1.8 초, 엄지가 닿기 전. 자세 오차 9.5 mm 15 도"><figcaption>1.8 s, 엄지가 닿기 전. 오른쪽 아래 그래프의 자세 오차가 벌써 9.5 mm / 15°.</figcaption></figure>
+<figure><img src="f1.jpg" alt="4.2 초, 엄지 접촉력 12.5 N, 버튼 깊이 0 퍼센트, 자세 오차 21 mm"><figcaption>4.2 s, 엄지 접촉력 12.5 N 인데 버튼 깊이 0 %, 오차 21 mm / 21°. 촉각 패널은 전부 꺼져 있다.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>문제 여섯 가지, 중요한 순서로</h2>
+
+<div class="prob"><div class="n num">0</div><div>
+<h3>실기: 잘 쥐었지만 엄지로 누를 수 없는 자리에 쥐었다<span class="tag red">실기 확인</span></h3>
+<dl>
+<dt>본 것</dt><dd>12-10 실기 테스트. 4지 파지는 단단했지만, 버튼이 엄지에 너무 가까워 엄지가 누를 공간이 없었다.</dd>
+<dt>왜</dt><dd>학습 목표가 "버튼 외력에 버티기" 뿐이었다. 외력은 엄지가 어디 있든 버튼을 누르니, 버튼이 엄지가 누를 수 있는 자리에 있어야 한다는 조건이 학습에 없었다. 엄지와 상관없이 외력을 버티게 한 설계 자체의 빈틈이다.</dd>
+<dt>고치는 법</dt><dd>재학습. 목표에 "버튼을 엄지가 누를 수 있는 자리에 두기" 를 넣고, 성공은 엄지가 실제로 버튼을 눌렀을 때만 인정한다.</dd>
+</dl></div></div>
+
+<div class="prob"><div class="n num">1</div><div>
+<h3>엄지가 버튼이 아니라 피펫 몸통을 누른다<span class="tag red">가장 큼</span></h3>
+<dl>
+<dt>증거</dt><dd>영상에서 엄지 접촉력 12 N, 버튼 깊이 0 %. 촉각 점검에서 엄지끝은 패드 옆면으로 닿는다 (패드 중심에서 반폭의 2.4 배, 힘이 패드와 거의 평행).</dd>
+<dt>왜</dt><dd>push_tip 자세가 이 시작 상태의 피펫 위치와 맞지 않는다. 엄지 J2 (75°) 는 이미 관절 한계라 더 굽힐 수 없다.</dd>
+<dt>실기</dt><dd>전에 실기에서도 "엄지 기준 모션이 버튼 윗쪽을 못 누른다" 고 보셨다. 같은 현상으로 보인다.</dd>
+<dt>고치는 법</dt><dd>sim 에서 엄지 J0 (좌우)·J3 (끝마디) 와 거쳐 갈 자세를 바꿔 버튼 윗면에 닿는 동작을 찾는다.</dd>
+</dl></div></div>
+
+<div class="prob"><div class="n num">2</div><div>
+<h3>그 힘에 피펫이 손 안에서 밀린다</h3>
+<dl>
+<dt>증거</dt><dd>누르는 동안 최대 밀림 중앙 14.6 mm / 9.8° (성공 기준 5 mm·5°). 밀림 기준 통과 0.6 %. 놓치지는 않는다 (95 %).</dd>
+<dt>왜</dt><dd>몸통을 미는 힘은 피펫을 돌리고 미는 방향이다. 버티는 손가락은 중지 (약 13 N) 하나에 몰리고 검지는 0 N.</dd>
+<dt>고치는 법</dt><dd>1 번을 고친 뒤, 실제 엄지 동작을 넣은 조건으로 4지 정책을 다시 학습한다.</dd>
+</dl></div></div>
+
+<div class="prob"><div class="n num">3</div><div>
+<h3>sim 에서 처음 쥐는 힘이 약하다</h3>
+<dl>
+<dt>증거</dt><dd>엄지가 닿기 전 2 s 대기에서 이미 9~26 mm 어긋남. 정책 출력 0 이면 2~4 s 안에 피펫을 떨어뜨린다.</dd>
+<dt>모르는 것</dt><dd>실기도 이렇게 약한지. 실기 사진·영상이 있어야 sim 시작 상태를 맞출 수 있다.</dd>
+</dl></div></div>
+
+<div class="prob"><div class="n num">4</div><div>
+<h3>촉각이 거의 늘 0 이라 정책이 사실상 촉각 없이 학습했다</h3>
+<dl>
+<dt>증거</dt><dd>보수적 모델은 "피펫 접촉 + 패드 중앙 (반폭 0.5 배 안) + 수직 30° 안 + 수직 힘 &gt; 1.07 N" 일 때만 1. 실제 접촉점은 반폭의 0.8~1.3 배 (가장자리) 라 중앙 조건에서 대부분 걸러진다. 보수적 1 비율은 채널마다 0~17 %, 예전 모델이면 17~67 %.</dd>
+<dt>모르는 것</dt><dd>예전 실기 로그는 쥐기 압력 상승 +9~45 hPa 로 문턱 41 hPa 아래가 많았다. 실기 촉각도 대부분 0 일 수 있다.</dd>
+<dt>추천</dt><dd>중앙 반경 0.5 → 1.0 (패드면 안이면 인정), 수직 30° 와 세기 문턱은 그대로. 실기 촉각 원값을 보고 확정.</dd>
+</dl></div></div>
+
+<div class="prob low"><div class="n num">5</div><div>
+<h3>버튼 깊이 지표가 서로 맞지 않는다</h3>
+<dl>
+<dt>증거</dt><dd>평가 로그는 "기준 깊이까지 눌림 1006 / 1024", 영상의 버튼 깊이는 0 %. 앞서 보고한 "버튼 눌림 98 %" 도 믿기 어렵다.</dd>
+<dt>왜 중요</dt><dd>버튼이 눌렸는지를 못 재면 1 번을 고쳤는지도 판단할 수 없다. 짧게 확인할 수 있어 먼저 한다.</dd>
+</dl></div></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>문제들은 한 줄로 이어져 있다</h2>
+<div class="chain">
+<div><b>원인</b>학습 목표에 "엄지가 누를 수 있는 자리" 가 없었고, push_tip 엄지 끝도 버튼 위에 오지 않는다</div>
+<div><b>그래서</b>엄지가 몸통을 약 12 N 으로 민다</div>
+<div><b>게다가</b>처음부터 약하게 쥐고, 촉각도 0 이라 정책은 미는 것을 늦게 안다</div>
+<div><b>결과</b>피펫이 15 mm 밀리고 버튼은 안 눌린다</div>
+</div>
+<p style="margin-top:14px">그래서 쥐기와 누르기를 따로 학습하지 않고, <b>엄지가 누를 수 있게 쥐는 것까지</b>를 한 목표로 다시 학습한다.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>다음 학습 방향 (재학습)</h2>
+<ol class="steps">
+<li><div><b>성공 = 엄지가 버튼을 실제로 끝까지 누름 + 밀림 5 mm·5° 안</b>. 외력 성공 판정은 버린다. 외력을 쓰면 엄지가 닿지 않아도 성공이 된다.</div></li>
+<li><div><b>엄지를 학습 안으로</b>. 엄지·검지는 규칙 기준 없이 자유, 중지·약지·소지는 규칙 자세 residual, 정책 하나 (행동 20) 를 처음부터. 쥐는 자리가 누르기에 맞춰 함께 정해진다.</div></li>
+<li><div><b>누를 수 있는 자리 보상</b>. 기다리는 동안 버튼 윗면이 엄지 끝 앞 일정 거리·방향 안에 있으면 보상, 엄지 쪽으로 끌어당기거나 멀리 밀면 벌점.</div></li>
+<li><div><b>시작 상태는 real-to-sim 보정본</b>. 실기 사진·로그로 맞춘 쥐기 상태에서 시작 (문제 3).</div></li>
+<li><div><b>착수 전 확인</b>: 버튼 깊이 지표 (문제 5), sim 의 P4G_a_S 도 버튼을 엄지 쪽으로 끌어오는지 (엄지끝–버튼 거리 시간 변화, 정책 vs 행동 0).</div></li>
+</ol>
+</div>
+<div>
+<h2>지금까지 해 온 것</h2>
+<div class="scroll"><table>
+<thead><tr><th>학습</th><th>조건</th><th class="r">성공</th></tr></thead>
+<tbody>
+<tr><td>P4R3 (sprint 3)</td><td>옛 시작 상태, 엄지 πT 가 누름. 성공 기준이 지금과 다름</td><td class="r num">72.1%</td></tr>
+<tr><td>P4F 계열</td><td>외력 8~15 N, 원뿔 30°</td><td class="r num">0~2.7%</td></tr>
+<tr><td>P4G_a_S</td><td>실기 rdy_push_tip 시작, 외력 6~10 N</td><td class="r num">27.5%</td></tr>
+<tr><td>P4G_a_S (P4GT)</td><td>같은 정책, 엄지가 실제로 누름</td><td class="r num red">3.4%</td></tr>
+</tbody></table></div>
+<p class="mute" style="font-size:14px;margin-top:8px">평가는 모두 마지막 checkpoint, 결정적 정책, 1024 에피소드. P4R3 은 env 가 달라 직접 비교하지 않는다.</p>
+<h2 style="margin-top:28px">다른 페이지</h2>
+<p class="links"><a href="https://claude.ai/artifact/7gT4kE6pkdL7mMgnMiamkL">실기 배포와 학습 정리 (12-10)</a>: 배포 모델 요약표, 에피소드 시간표, 보상 구조.<br>
+<a href="https://claude.ai/artifact/4uhE1ko33NUTdoeStc6UyS">sprint 계획</a>: 처음 세운 계획.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>용어</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>말</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>rdy_push_tip / push_tip</td><td>실기 규칙 순서의 손 자세. 누르기 준비 자세와 누른 자세. 엄지 J2 가 27.7° → 75° (한계).</td></tr>
+<tr><td>π4, 4지 정책</td><td>검지~소지 16 관절을 움직이는 RL 정책. 규칙 자세에 더하는 보정 (residual) 을 낸다.</td></tr>
+<tr><td>외력 학습</td><td>엄지를 움직이지 않고 버튼에 힘을 직접 걸어, 4지가 그 반력을 버티게 학습하는 방식 (P4F, P4G).</td></tr>
+<tr><td>P4GT</td><td>오늘 만든 평가 조건. 외력 대신 엄지가 실제로 누르고, 엄지 관측은 실기 코드처럼 고정.</td></tr>
+<tr><td>밀림</td><td>손 안에서 피펫 위치·자세가 시작 때보다 바뀐 양. 성공 기준 5 mm·5°.</td></tr>
+<tr><td>보수적 촉각</td><td>sim 촉각을 실기보다 덜 켜지게 만든 모델. sim 에서 1 이면 실기에서도 1 이 되게 하려는 것.</td></tr>
+<tr><td>결정적 평가</td><td>정책의 무작위성을 끄고 평균 행동으로 1024 에피소드를 돌려 잰 성공률.</td></tr>
+<tr><td>P4GPressRunner</td><td>실기 코드. 4지 = 정책, 엄지 = 규칙 누르기 (rule) 또는 터미널로 조정 (tune).</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<script>{const lab=()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}};lab();const mo=new MutationObserver(lab);mo.observe(document.body,{childList:true,subtree:true})}</script>
+</body>
+</html>

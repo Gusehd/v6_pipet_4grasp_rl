@@ -82,6 +82,7 @@ class PolicyRunner:
         self.ref_delta = np.zeros(20)
         self.relax_done = False
         self.push_off, self.push_last, self.push_cnt = np.zeros(20), np.zeros(20), 0
+        self.p3_need, self.p3_off = True, np.zeros(20)                  # P4H_c: 첫 step 3지 넘겨 밀기 (env start_push3_deg)
         self.prev_warp = 0.0
         self.warped = 0                                                  # 빨리 감기로 넘긴 정책 step 수
         self.hist = None
@@ -170,8 +171,21 @@ class PolicyRunner:
         if self.push_k0 >= 0:
             self._push_update(k, np.asarray(q, dtype=np.float64))
             ref = ref + self.push_w[kk] * self.push_off
+        sp3 = float(self.b.get("start_push3_deg", 0.0))                 # P4H_c (12-11): 넘겨받은 뒤 첫 step 에 3지 중 목표에서 3° 넘게 막힌 관절의 목표를 sp3 더 (실기 push_deg 와 같은 뜻)
+        if sp3 > 0:
+            if self.p3_need:
+                err = ref - np.asarray(q, dtype=np.float64)
+                off = np.where(np.abs(err) >= np.radians(3.0), np.sign(err) * np.radians(sp3), 0.0)
+                off[:8] = 0.0
+                self.p3_off, self.p3_need = off, False
+            ref = ref + self.p3_off
         rmax = float(self.b["residual_max_click_rad"]) if k + 1 > self.n_policy else float(self.b["residual_max_rad"])
-        self.hand_target = np.clip(ref + a * rmax * self.rscale, self.lower, self.upper)
+        tgt = ref + a * rmax * self.rscale
+        fj = self.b.get("free_joints", [])                                # P4H (12-10): 엄지·검지 = 참조 없이 목표 += a x free_delta_rad (env 와 같은 순서: residual 뒤, 한계 자르기 전)
+        if fj:
+            fj = list(fj)
+            tgt[fj] = self.hand_target[fj] + a[fj] * float(self.b["free_delta_rad"])
+        self.hand_target = np.clip(tgt, self.lower, self.upper)
         self.prev_action = raw
         if k < self.n_policy:
             ma = self.ref_ma[kk].copy()
@@ -542,6 +556,98 @@ class ChainRunner(DualRunner):
             self.k = self.n_policy
             self.handed_over = True
         return self.hand_target.copy(), ma
+
+
+class P4GPressRunner(PolicyRunner):
+    """P4G 4지 정책 + 엄지 누르기 (2026-12-10 사용자: 규칙 엄지가 버튼 윗면을 못 누르던 문제 -> 실기에서 엄지 누르기를 같이 손본다).
+
+    넘겨받기 (start_from, k 564) 뒤:
+      - 검지~소지 = P4G 정책 (PolicyRunner.step), n_act (684) 까지 6 초. 그 뒤는 마지막 목표 그대로
+      - 엄지 = PressTuner: 대기 2 초는 준비 자세 (+ J0 오프셋), k = n_policy (604) 에 자동으로 한 번 누름
+        (push_tip 쪽으로 speed_deg °/step, press_ma, press_s 초) -> 준비 자세로 돌아감
+      - mode "rule": 자동 한 번만 (press_s 기본 = 4 s = sim 외력 구간), 끝 = k 684
+        mode "tune": 자동 한 번 뒤에도 끝내지 않고 터미널 명령 (PressTuner.HELP) 으로 다시 누름, 끝 = q
+    freeze_thumb_obs: sim 학습 때 엄지는 준비 자세에 가만히 있고 외력이 이젝터를 눌렀다. 그래서 누르기 동안 정책 관측의
+      엄지 관절각·속도·전류·촉각 (채널 0-2) 은 누르기 직전 값으로 고정해 넣는다 (정책이 본 적 없는 엄지 움직임을 안 보게).
+      정책 관측의 손 목표도 엄지는 준비 자세 그대로 (실제 엄지 명령은 반환값에만)."""
+
+    def __init__(self, bundle_dir: str, device: str = "cpu", mode: str = "rule", tune_kw: dict | None = None,
+                 aim=None, freeze_thumb_obs: bool = True):
+        super().__init__(bundle_dir, device)
+        assert self.b.get("act_four_only", False), "P4G (4지) 묶음이 아니다"
+        assert mode in ("rule", "tune")
+        self.mode, self.freeze, self.aim0 = mode, freeze_thumb_obs, aim
+        self.tune_kw = dict(tune_kw or {})
+        self.push4 = np.asarray(self.b["push_tip_rad"], dtype=np.float64)[:4]
+        self.tuner = None
+
+    def start_from(self, hand_target, **kw):
+        super().start_from(hand_target, **kw)
+        kw_t = dict(self.tune_kw)
+        aim_path = kw_t.pop("aim_path", None)
+        log_path = kw_t.pop("log_path", None)
+        kw_t.setdefault("press_s", (self.n_act - self.n_policy) * float(self.b["step_dt"]))
+        kw_t.setdefault("base_ma", float(self.ref_ma[min(self.k + 1, self.n_act)][0]))
+        ht = self.hand_target
+        self.tuner = PressTuner(ht[:8].copy(), np.concatenate([self.push4, ht[4:8]]), float(self.b["step_dt"]),
+                                lower4=self.lower[:4], upper4=self.upper[:4], log_path=log_path, **kw_t)
+        self.tuner.aim_path = aim_path
+        if self.aim0 is not None:
+            self.tuner.aim = np.asarray(self.aim0, dtype=np.float64).copy()
+        self.thumb_cmd = ht[:4].copy()
+        self.frozen = None
+        self.hold_tgt, self.hold_ma = None, None
+        if self.mode == "tune":
+            print("[손보기] P4G: 4지 정책 6 초, 엄지는 2 초 뒤 자동으로 한 번 누름. 그 뒤 명령으로 다시\n" + PressTuner.HELP + "\n[손보기] " + self.tuner.status(), flush=True)
+
+    @property
+    def done(self) -> bool:
+        if self.mode == "tune":
+            return self.tuner is not None and self.tuner.quit
+        return self.k >= self.n_act
+
+    def command(self, line: str):
+        """터미널 한 줄 (tune 모드). 다른 스레드에서 불러도 된다."""
+        if self.tuner is not None:
+            self.tuner.command(line)
+
+    def step(self, q, qd, cur_ma, tactile, tactile_kind="hpa", action=None):
+        """센서 -> (손 목표 rad 20, 전류 상한 mA 20). 엄지 4 칸도 채워 돌려준다 (그대로 손에 보내면 된다)."""
+        assert self.tuner is not None, "start_from 을 먼저"
+        q, qd, cur = (np.asarray(v, dtype=np.float64).copy() for v in (q, qd, cur_ma))
+        tact = np.asarray(tactile, dtype=np.float64).copy()
+        k = self.k
+        if self.freeze:
+            if k < self.n_policy or self.frozen is None:
+                self.frozen = (q[:4].copy(), cur[:4].copy(), tact[:3].copy())
+            else:
+                q[:4], cur[:4], tact[:3] = self.frozen
+                qd[:4] = 0.0
+        if k < self.n_act:
+            tgt, ma = super().step(q, qd, cur, tact, tactile_kind, action)
+            self.hold_tgt, self.hold_ma = tgt.copy(), ma.copy()
+        else:                                                            # 정책 6 초 끝: 4지는 마지막 목표 그대로
+            tgt, ma = self.hold_tgt.copy(), self.hold_ma.copy()
+        if k == self.n_policy and self.tuner.state == "ready":          # 학습 때 외력이 걸리던 시각에 자동으로 한 번
+            self.tuner.command("p")
+        nxt, thumb_ma = self.tuner.target(np.concatenate([self.thumb_cmd, tgt[4:8]]))
+        self.thumb_cmd = np.clip(nxt[:4], self.lower[:4], self.upper[:4])
+        out, ma = tgt.copy(), ma.copy()
+        out[:4], ma[:4] = self.thumb_cmd, thumb_ma
+        return out, ma
+
+
+def start_console(runner):
+    """tune 모드: 터미널 입력을 받아 runner.command 로 넘기는 스레드 (데몬)."""
+    def loop():
+        while not runner.done:
+            try:
+                runner.command(input())
+            except EOFError:
+                return
+    th = threading.Thread(target=loop, daemon=True)
+    th.start()
+    return th
 
 
 def make_runner(bundle_dir: str, device: str = "cpu", pi2_action: str = "policy"):

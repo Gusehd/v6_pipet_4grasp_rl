@@ -10,10 +10,10 @@
 학습 때 값 바꾸기: hydra `env.rewards.<이름>=<값>` (예: env.rewards.heat_lambda=0.2). 2026-11-24 까지의 명령에 있는 `env.w_contact3=…` 같은 이름은 `env.rewards.` 를 붙인 것과 같다.
 """
 from .cfg import RewardsCfg  # noqa: F401
-from .hold3 import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, PTRewards, P4RRewards, J20Rewards, P4FRewards, P4GRewards, P4GcRewards  # noqa: F401
+from .hold3 import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, PTRewards, P4RRewards, J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards  # noqa: F401
 from .regrasp import G1Rewards, G2Rewards, Hold3Rewards  # noqa: F401
 from .press5 import R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards  # noqa: F401
 
-DESIGNS = {c().name: c for c in (R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, O2Rewards, H1Rewards, H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H2Rewards, H2cRewards, H2fRewards, H2tRewards, H3Rewards, H3TRewards, P4Rewards, PTRewards, P4RRewards, J20Rewards, P4FRewards, P4GRewards, P4GcRewards, G1Rewards, G2Rewards, Hold3Rewards)}
+DESIGNS = {c().name: c for c in (R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, O2Rewards, H1Rewards, H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H2Rewards, H2cRewards, H2fRewards, H2tRewards, H3Rewards, H3TRewards, P4Rewards, PTRewards, P4RRewards, J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, G1Rewards, G2Rewards, Hold3Rewards)}
 for _n, _c in DESIGNS.items():                                           # 설계끼리 물려받지 않는다 (한 설계의 값은 그 class 안에 다 있다)
     assert _c.__bases__ == (RewardsCfg,), "보상 설계 %s 는 RewardsCfg 를 직접 물려받아야 한다" % _n

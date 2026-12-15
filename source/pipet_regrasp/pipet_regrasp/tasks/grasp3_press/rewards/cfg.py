@@ -66,7 +66,10 @@ class RewardsCfg:
     w_click_ok: float = 0.0         # 딸깍 구간 매 step + w x [성공 조건이 지금 모두 맞음]
     w_cur4: float = 0.0             # 매 step − w x 4지 (검지~소지 16 관절) 전류 합 [A] = Σ|τ| / 1.125 (P4F, 2026-12-09 사용자: 전류 합을 줄인다). env.cur4_a
     w_heat4: float = 0.0            # P4G (2026-12-09): 라그랑주 열 제약 항 배율 (λ 는 env_p4f.py 가 갱신). env.i2_step, env.lam
+    w_face_hold: float = 0.0        # P4H (2026-12-10 실기: 버튼을 엄지에 너무 가깝게 끌어와 못 누름): 매 step + w x exp(− 버튼 누르는 점이 손바닥 기준 시작 자리에서 옮겨진 거리 / face_hold_scale_m). env.face_err_mm
+    face_hold_scale_m: float = 0.005
     w_click_slip: float = 0.0       # 딸깍 구간 매 step − w x min((밀림 mm / 기준 + 회전 deg / 기준) / 2, 4)
+    w_onset_slip: float = 0.0       # P4H_d4: 대기 구간에 버튼이 눌리기 시작한 뒤 매 step − w x 그 순간 대비 밀림 (click_slip 과 같은 식). cfg.press_onset_mm 필요
     w_index_cap: float = 0.0        # 딸깍 구간 매 step − w x [검지가 버튼 (이젝터) 에 닿음] (H2t, 2026-12-01: 엄지로 누르기)
     w_ti_ready: float = 0.0
     w_hand_ready: float = 0.0       # H1q2: 끝 hand_ready_last_s 초 동안 + w x 램프 x exp(−손 20 관절의 π3 시작 손 자세 대비 평균 |오차| / 0.15 rad)

@@ -415,3 +415,179 @@ class P4GcRewards(RewardsCfg):
     w_click_hold6: float = 1.0
     click_slip_clamp: float = 15.0
     fail_remaining_per_step: float = 4.0
+
+
+@configclass
+class P4HRewards(RewardsCfg):
+    """P4H (2026-12-10 초안, 사용자와 같이 다듬을 것): 엄지·검지 자유 + 3지 residual, 엄지가 실제로 버튼을 누른다 (외력 없음).
+    J20 (자세 유지·딸깍 판정·성공·4지 토크 + 엄지 접근·깊이·미리 누르기·밀림) + 열 제약 대신 토크 제곱 + face_hold (누를 수 있는 자리 0.5, 5 mm)."""
+    name: str = "P4H"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5
+    w_pose_rot: float = 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 0.5
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.25
+    w_face_hold: float = 0.5        # 12-10 밤 첫 학습: 0.5 (sim 에서도 P4G_a_S 가 첫 step 에 버튼을 엄지 쪽으로 6 mm 당김)
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HbRewards(RewardsCfg):
+    """P4H_b (2026-12-11): P4H_a 가 대기 구간에 피펫을 42 mm·17° 돌리고, 누르는 동안 밀림이 기준 (5 mm·5°) 에 걸림 -> 자세 유지·밀림 벌점 키움.
+    (손 안 자세 25 mm·12° 실패는 env_cfg Grasp4PressP4HbEnvCfg). P4H 전부 복사 (RewardsCfg 직접 상속 규칙)"""
+    name: str = "P4Hb"
+    succ_reward: float = 20.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 1.0      # P4H 0.5
+    w_pose_rot: float = 1.0      # P4H 0.5
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 0.5
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0    # P4H 0.25
+    w_face_hold: float = 0.5        # 12-10 밤 첫 학습: 0.5 (sim 에서도 P4G_a_S 가 첫 step 에 버튼을 엄지 쪽으로 6 mm 당김)
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HcRewards(RewardsCfg):
+    """P4H_c (2026-12-11 저녁, 사용자와 같이 정함): P4H_b 에서 성공 관련 보상 (click_ok + success 에피소드당 약 +1) 이 자세 (+60)·깊이 (+62) 보다
+    너무 작아 3지 접촉 조건 (31 %) 을 무시함 -> click_ok 0.5 -> 2.0, success 20 -> 30. 시작 쥐기를 단단히 (start_push3_deg) 했으니 자세 보상 1.0 -> 0.5
+    (자세는 30 mm·15° 실패로 막음). 3지 접촉 >= 2 성공 조건 유지, 미리 누르기 벌점 0.5 유지. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hc"
+    succ_reward: float = 30.0   # P4Hb 20
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.5      # P4Hb 1.0
+    w_pose_rot: float = 0.5      # P4Hb 1.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 2.0      # P4Hb 0.5
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0    # P4H 0.25
+    w_face_hold: float = 0.5        # 12-10 밤 첫 학습: 0.5 (sim 에서도 P4G_a_S 가 첫 step 에 버튼을 엄지 쪽으로 6 mm 당김)
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HdRewards(RewardsCfg):
+    """P4H_d (2026-12-12 09:40, 사용자: "피펫 위치는 크게 상관없다, 누를 때 피펫이 안 움직이는지가 중요"). P4Hc 에서 시작 대비 자세 보상만 끔.
+    누를 때 밀림 (click_slip 1.0) 과 성공 (30) · click_ok (2.0) 은 P4Hc 그대로. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hd"
+    succ_reward: float = 30.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.0      # P4Hc 0.5 -> 0: 누르기 전 손 안 위치는 상관없음
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Hd3Rewards(RewardsCfg):
+    """P4H_d3 (2026-12-12 저녁, 안 B): 대기 구간에 눌러도 됨 -> 미리 누르기 벌점 0. 나머지 P4Hd 그대로. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hd3"
+    succ_reward: float = 30.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.0     # P4Hd 0.5 -> 0: 대기 구간 누르기 허용 (밀림은 누르기 시작 순간부터 잼)
+    w_click_slip: float = 1.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Hd4Rewards(RewardsCfg):
+    """P4H_d4 (2026-12-13 사용자 동의): P4Hd3 + 미리 누르기 벌점 0.5 되살림 + 누르기 시작 순간부터 밀림 벌점 (onset_slip 1.0). RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hd4"
+    succ_reward: float = 30.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 1.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0
+    w_onset_slip: float = 1.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HeRewards(RewardsCfg):
+    """P4H_e (2026-12-14 저녁 사용자 "학습 해야 됨, 최선"): P4Hd 에서 토크 벌점 (torque3, 3지만) 을 빼고 라그랑주 전류 제약 (손 20 관절, w_heat4) 으로 바꿈.
+    목표 = 실기 규칙 30 회 누르기 6 s 의 ∑I²dt x 0.8 (env_cfg heat4/hot4_target). 바꾼 것은 이것 하나. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4He"
+    succ_reward: float = 30.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    w_heat4: float = 1.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005

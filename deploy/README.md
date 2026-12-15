@@ -1,4 +1,71 @@
-# deploy/ — 실기 가이드 (2026-12-10, P4G_a_S)
+# deploy/ — 실기 가이드
+
+## 2026-12-15 실기 검사 세트 (P4H: 엄지가 직접 누르는 정책) — 먼저 읽는다
+
+**바뀐 점 (P4G_a_S 와 다름): 정책이 엄지까지 손 20 관절을 다 움직인다. 규칙 push_tip 은 끈다.** 반환 목표·전류 20 개를 그대로 보낸다.
+
+### 무엇을 올리나 (순서대로)
+
+| 순서 | 묶음 | sim 성공 (결정적 1024) | 왜 |
+|---|---|---|---|
+| 0 | (정책 없음) 규칙 rdy_push_tip → push_tip **5 회** | — | 기준선. 누를 때 손 안 피펫 움직임을 처음으로 잰다 |
+| 1 | `bundles/P4H_d2_S_tact0` 빈손 1 → 피펫 **10 회** | 54.2 % | 1 순위. 원본과 같은 정책, 촉각 입력만 0 (실기 촉각을 넣으면 목표가 1.5 rad 까지 튐) |
+| 2 | `bundles/P4H_d2_S` 빈손 1 → 튀지 않으면 피펫 몇 회 | 54.2 % | 촉각을 넣었을 때와 비교 |
+| — | `P4H_e_S`, `P4H_d2c_S` (+`_tact0`) | 25.7 / 31.0 % | **올리지 않는다** (teacher 를 오래 학습하면 student 가 무너짐, 비교용 보관) |
+| 3 | `bundles/P4G_a_S` (아래 옛 절차) | 3.4 % (엄지 규칙) | 시간 남으면 |
+
+### 시간표 (20 Hz, 정책이 rdy_push_tip 에서 넘겨받은 뒤)
+
+| 시간 | 엄지 | 검지 | 중지·약지·소지 | 전류 상한 |
+|---|---|---|---|---|
+| 0–2 s 대기 | 정책 (목표 += a × 0.05 rad/step) | 정책 (같음) | 규칙 자세 + a × 0.3 rad | 엄지 300 / 나머지 300 mA |
+| 2–6 s 딸깍 | 정책 (버튼 누름) | 정책 | 규칙 자세 + 잔차 | **엄지 800** / 나머지 300 mA |
+| 6 s | `r.done` → 마지막 목표 유지하고 다음 규칙 동작 | | | |
+
+### 붙이는 법
+
+```python
+import sys; sys.path.insert(0, "<이 레포>/deploy")
+from policy_runner import PolicyRunner
+from run_log import RunLog
+r = PolicyRunner("<이 레포>/deploy/bundles/P4H_d2_S_tact0")
+r.start_from(hand_target=r.deg_to_rad(cmd_deg_20))      # rdy_push_tip 도착 순간 손에 보낸 목표 (손 deg -> rad, F01=엄지 .. F05=소지)
+log = RunLog("real_logs/1215", tag="P4H_d2_S_tact0", trial=1, note="피펫, 받침")
+while not r.done:                                       # 50 ms 주기
+    q, qd = r.deg_to_rad(q_deg), r.deg_to_rad(qd_deg)
+    tgt, ma = r.step(q, qd, cur_ma_20, tactile_hpa_18)  # tact0 묶음은 촉각을 넣어도 내부에서 0 으로 바꿈
+    log.add(q, qd, cur_ma_20, tactile_hpa_18, tgt, ma, runner=r)
+    send_all(r.rad_to_deg(tgt), ma)                     # 20 개 모두 (엄지 포함), 규칙 push_tip 은 부르지 않는다
+log.save(click=True, drop=False, memo="대기 중 ..., 누를 때 ...")
+```
+
+**규칙 기준선도 같은 기록으로**: 규칙 push_tip 을 돌리면서 매 50 ms `log.add(q, qd, cur, tactile, 보낸목표_rad, 보낸전류, runner=None)`, tag="rule".
+
+### 멈추는 기준 (비상 정지)
+
+- 한 step 에 목표가 10° 넘게 튐 / 손가락 떨림 / 꽉 쥐어 들어감
+- 전류가 상한 (엄지 800, 나머지 300 mA) 을 넘음
+- 빈손 시험에서 이상하면 피펫 시험으로 넘어가지 않는다
+
+### 회마다 볼 것 (메모 → `log.save(memo=...)`)
+
+| # | 볼 것 | 왜 |
+|---|---|---|
+| 1 | 대기 2 s 동안 피펫이 손 안에서 움직이나 (mm·° 어림) | sim 은 여기서 ~38 mm / 21° 다시 쥔다. 실기 파지가 단단하면 불필요한 동작 |
+| 2 | 누를 때 피펫이 움직이나 | 과제의 핵심 (팁 위치가 그대로여야) |
+| 3 | 딸깍 (팁 빠짐) | 성공 |
+| 4 | 놓침 | |
+| 5 | 떨림·튐 | 정책 출력 안정성 |
+
+### 꼭 남겨 줄 것
+
+1. **rdy_push_tip 에서 멈춘 채 사진: 엄지 쪽·손바닥 쪽·위** — 12-14 분석 결과 sim 과 실기의 차이는 손 관절이 아니라 **손 안 피펫 자세** (실기 엄지는 69.7° 에서 피펫에 막히고 sim 엄지는 막히지 않음). sim 을 맞추는 첫 자료
+2. 측면 영상 (규칙 / 정책 각각) — 누를 때 손 안 움직임
+3. `real_logs/1215/*.npz, *.json` — sim 에서 다시 돌리고 비교 (`scripts/real2sim_probe.py --real <npz>`)
+
+---
+
+# (옛) 2026-12-10, P4G_a_S
 
 `policy_runner.py` = v6_core_rl (`3rd_sprint_eddie`) `pipet_rl_deploy/policy_core/policy_runner.py` 복사본 + P4G (4지 π4) 지원.
 묶음은 `scripts/export_deploy_bundle.py --check` 로 만들고 sim 과 대조했다 (120 step, 관측·이력·손 목표·전류 상한 오차 1e-7 → "같다").
@@ -39,6 +106,34 @@ while not r.done:                                       # 50 ms 주기
 
 - 관절 이력은 첫 관측으로 30 step 을 채운다 (sim 은 규칙 동작의 실제 이력). 차이는 처음 1.5 s 동안만
 - 한 step 계산은 CPU 로 수 ms. 50 ms 를 넘기면 로그에 남길 것
+
+## 엄지까지 같이: `P4GPressRunner` (2026-12-10)
+
+규칙 엄지가 버튼 윗면을 잘 못 누르던 문제 때문에, 엄지 누르기를 runner 안에 넣고 실기에서 손볼 수 있게 했다 (옛 `PressTuner` 재사용).
+반환하는 목표·전류 20 개를 **그대로 손에 보내면 된다** (엄지 포함).
+
+```python
+from policy_runner import P4GPressRunner, start_console
+r = P4GPressRunner("<이 레포>/deploy/bundles/P4G_a_S", mode="rule")        # 또는 mode="tune"
+r.start_from(hand_target=r.deg_to_rad(cmd_deg_20))
+start_console(r)                                                           # tune 모드만: 터미널 명령
+while not r.done:
+    tgt, ma = r.step(q_rad, qd_rad, cur_ma_20, tactile_hpa_18)
+    send_all(r.rad_to_deg(tgt), ma)
+```
+
+| 모드 | 엄지 | 끝 |
+|---|---|---|
+| `rule` | 2 s 뒤 자동으로 push_tip 쪽으로 4.6 °/step (= 실기 0.5 s), 800 mA, 4 s 누른 뒤 준비 자세로 | 6 s (k 684) |
+| `tune` | 2 s 뒤 자동 한 번 + 그 뒤 명령으로 몇 번이든. 4지는 6 s 뒤 마지막 목표로 계속 쥠 | `q` |
+
+tune 명령 (Enter): `p` 누르기, `0 +3` 엄지 J0 오프셋 +3° (0 좌우, 1 돌림, 2 굽힘 깊이, 3 끝마디), `v 2` 속도 °/step,
+`c 600` 누를 때 전류, `t 2.0` 누르는 시간, `w` 지금 엄지 자세를 '거쳐 갈 자세' 로 저장 (그 뒤 누르기 = 그 자세에서 J2 굽힘), `s` 보기, `z` 오프셋 0, `q` 끝.
+시작 값은 `tune_kw={"speed_deg": 4.6, "press_ma": 800, "press_s": 1.0, "aim_path": "aim.json", "log_path": "tune.log"}`, 저장한 자세는 `aim=json.load(...)["aim_thumb_rad"]`.
+
+- **엄지 J2 는 push_tip (75°) 이 이미 관절 한계**다. 더 깊이 누르려면 J2 대신 J0 (좌우)·J3 (끝마디)·거쳐 갈 자세로 엄지 끝이 버튼 윗면에 닿는 위치를 바꿔야 한다
+- 누르는 동안 정책 관측의 엄지 (관절각·속도·전류·촉각 0-2) 는 누르기 직전 값으로 고정한다. sim 학습 때 엄지는 가만히 있고 외력이 이젝터를 눌렀기 때문 (`freeze_thumb_obs=False` 로 끔)
+- 오프라인 시험 (센서 = 명령 그대로): rule 120 step, 엄지 0.5 s 에 push_tip 도착·800 mA, 4지 목표는 PolicyRunner 와 같음. tune 은 자동 1 회 + 명령 누르기 확인
 
 ## 안전
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import torch
 
-from pipet_regrasp.click import THREE, prejudge
+from pipet_regrasp.click import THREE, pipette_in_palm, prejudge
 
 TERMS: list = []                                                         # (이름, 켜는 가중치 이름들, 함수). 적힌 순서대로 계산·기록
 
@@ -219,6 +219,21 @@ def click_slip(env, rc, s):
     return -rc.w_click_slip * env.ck_now_slip.clamp(max=rc.click_slip_clamp) * s.in_click
 
 
+@term("onset_slip", "w_onset_slip")
+def onset_slip(env, rc, s):
+    """P4H_d4 (2026-12-13 사용자 동의): 대기 구간에 버튼이 press_onset_mm 넘게 눌린 뒤부터 딸깍 구간 전까지 매 step
+    − w x min((누르기 시작 순간 대비 손 안 밀림 mm / 기준 + 회전 deg / 기준) / 2, clamp). 딸깍 구간은 click_slip 이 같은 기준으로 이어 잼"""
+    on = getattr(env, "onset_set", None)
+    if on is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    p, q = pipette_in_palm(env)
+    mm = (p - env.onset_p0).norm(dim=-1) * 1e3
+    deg = torch.rad2deg(2.0 * torch.acos((q * env.onset_q0).sum(-1).abs().clamp(max=1.0)))
+    c = env.click_cfg
+    v = 0.5 * (mm / c["max_slip_mm"] + deg / c["max_slip_deg"])
+    return -rc.w_onset_slip * v.clamp(max=rc.click_slip_clamp) * on.float() * (1.0 - s.in_click)
+
+
 @term("click_hold6", "w_click_hold6")
 def click_hold6(env, rc, s):
     return rc.w_click_hold6 * torch.exp(-env.ck_now_slip.clamp(max=4.0)) * s.in_click
@@ -290,3 +305,9 @@ def compute_terms(env) -> dict:
     """항별 보상 {이름: (N,)}. 합이 그 step 의 보상이다."""
     rc, s = env.cfg.rewards, Shared(env)
     return {n: fn(env, rc, s) for n, ws, fn in TERMS if not ws or any(bool(getattr(rc, w)) for w in ws)}
+
+
+@term("face_hold", "w_face_hold")
+def face_hold(env, rc, s):
+    """P4H: 버튼 누르는 점을 엄지가 누를 수 있는 자리 (손바닥 기준 시작 자리) 에 두기. 끌어당기든 밀든 거리로만."""
+    return rc.w_face_hold * torch.exp(-env.face_err_mm * 1e-3 / rc.face_hold_scale_m)
