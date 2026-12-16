@@ -7,16 +7,15 @@
 밤에 알아낸 것 (자세한 것은 리포트 아티팩트): 실기 손 안 피펫은 sim 옛 시작 자세보다 **자기 축으로 ~22° 돌고 ~7° 기울어** 있다 (추정).
 그 자세로 만든 sim 시작 상태 (`logs/p4/snap_r2s_1215.pt`, task `P4Hd2R2S`) 에서 규칙 엄지 push_tip 은 딸깍 95 % (실기 4/4 와 맞음), 옛 시작에서는 0 %.
 
-| 순서 | 묶음 | sim 성공 (결정적 1024, 외란 2 N) | 메모 |
+| 순서 | 묶음 | sim (새 시작, 외란 없음 = 실기 조건, 1024 번) | 메모 |
 |---|---|---|---|
-| 0 | 규칙 `--rule` **2 회** | 실기 어제 4/4 | 기준선, 오늘 손·피펫 상태 확인 |
-| 1 | `bundles/P4H_r2s_S_tact0` 빈손 1 → 피펫 **5 회** | **새 시작 6.4 %** (외란 끔 5.1 %) | 최신. 실기 자세에 맞춘 시작 상태로 학습. sim 에서 실패는 대부분 놓침 |
-| 2 | `bundles/P4H_d2_S_tact0` 빈손 1 → 피펫 **5 회** | 옛 시작 54.2 % / 새 시작 0.1 % | 어제까지 1 순위. 어느 시작 상태가 실기와 맞는지 가르는 대조 |
-| — | `P4H_r2s_S` (촉각 넣음) | 6.4 % | 시간 남으면, 목표가 튀는지만 |
+| 0 | 규칙 `--rule` **2–3 회** | 성공 289 (28.2 %), 놓침 0, 딸깍 972 | 기준선. sim 으로는 이것이 최선 |
+| 1 | `bundles/P4H_d2_S_tact0` 빈손 1 → 피펫 **2–3 회** | 성공 0, 끝까지 쥠 62 % (옛 시작에서는 555 = 54.2 %) | 대조. 잘 누르면 "시작 자세가 틀렸다" 가설이 틀린 것 |
+| 2 | `bundles/P4H_r2s_S_tact0` 빈손 1 → 피펫 **2–3 회** | 성공 52 (5.1 %), 끝까지 쥠 17 % | 새 시작으로 학습한 최신. 실패 대부분 놓침 |
 
-**근거 (sim, 새 시작 상태, 결정적 1024):** 규칙 = 안 놓침 99.7 %, 딸깍 94.9 %, 밀림 기준 통과 38 % (성공 ≤ 38 %) > P4H_r2s_S 6.4 % (안 놓침 19 %) > P4H_d2_S 0.1 %. 즉 **sim 숫자로 최선은 규칙**이고, 정책은 성능이 아니라 가설 판정용 → 정책마다 2–3 회로 줄여도 된다.
+**근거 (sim, 새 시작, 외란 없음, 결정적 1024):** 규칙 28.2 % (안 놓침 99.6 %, 누를 때 밀림 7.1 mm 로 실패) > P4H_r2s_S 5.1 % > P4H_d2_S 0.0 %. 정책 숫자는 촉각 넣은 원본 기준 (_tact0 판은 sim 에서 안 잼). 즉 **sim 숫자로 최선은 규칙**이고, 정책은 성능이 아니라 가설 판정용 → 정책마다 2–3 회로 줄여도 된다.
 
-**두 정책의 실기 결과가 가설 판정이다:** 실기가 새 시작 상태에 가깝다면 1 은 가끔 누르고 2 는 엄지가 옆으로 크게 돌며 이젝터를 못 누른다 (예측). 반대면 시작 상태 추정이 틀린 것.
+**두 정책의 실기 결과가 가설 판정이다:** 실기가 새 시작 상태에 가깝다면 1 (P4H_d2_S) 은 엄지가 옆으로 크게 돌며 이젝터를 못 누르고, 2 (P4H_r2s_S) 는 가끔 누른다 (예측). 반대면 시작 상태 추정이 틀린 것.
 
 **보면 좋은 것 (회마다):** 엄지가 옆으로 (J01) 크게 도는지, 딸깍 여부, 피펫이 손 안에서 도는지·떨어지는지. 가능하면 rdy 자세와 딸깍 순간 **엄지 쪽** 사진 (손 안 피펫 축 돌림을 직접 확인).
 
@@ -25,13 +24,15 @@
 ```bash
 P=<ros python>
 $P deploy/run_push_tip.py --rule --runs 2
-$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_r2s_S_tact0 --empty      # 빈손 (팔 안 움직임)
-$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_r2s_S_tact0 --runs 5
-$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_d2_S_tact0 --empty
-$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_d2_S_tact0 --runs 5
+$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_d2_S_tact0 --empty      # 빈손 (팔 안 움직임)
+$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_d2_S_tact0 --runs 3
+$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_r2s_S_tact0 --empty
+$P deploy/run_push_tip.py --bundle deploy/bundles/P4H_r2s_S_tact0 --runs 3
 ```
 
-진행 중 (오후): `P4H_rr` = 엄지는 규칙 push_tip + 정책 보정 ±0.15 rad (policy_runner 에 `thumb_rule_push4` 지원 추가, 옛 묶음에는 영향 없음). 묶음 ~15:00.
+진행 중 (오후): `P4H_rr0` = 엄지는 규칙 push_tip + 정책 보정 ±0.15 rad, 외란 없음 (policy_runner 에 `thumb_rule_push4` 지원 추가, 옛 묶음에는 영향 없음). 묶음 ~15:30.
+
+**사진 (가능하면):** 피펫 머리에 축과 나란한 테이프 선을 붙이고 rdy_push_tip 도착 때 엄지 쪽·위쪽에서 한 장씩 → 손 안 피펫 축 돌림 (sim 추정 ~22°) 확인. 리포트: https://claude.ai/artifact/JnYnco3gCsHyRuAzX4Zyqy
 
 
 > 12-15 저녁 자료 수집 절차: `REAL_DATA_1215.md`

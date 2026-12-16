@@ -1017,3 +1017,12 @@ class Grasp4PressP4HrrEnvCfg(Grasp4PressP4Hd2R2SEnvCfg):
     free_joints: tuple = (4, 5, 6, 7)
     thumb_rule_push4: tuple | None = (0.2335, -1.1245, 1.309, 1.1836)   # deploy/bundles/P4G_a_S/bundle.json push_tip_rad[:4] (real2sim_probe --rule_push 와 같음)
     thumb_res_rad: float = 0.15
+
+
+@configclass
+class Grasp4PressP4Hrr0EnvCfg(Grasp4PressP4HrrEnvCfg):
+    """P4H_rr0 (2026-12-16 10:15, 사용자: "실기는 외란을 안 준다, 자기 누르기 반력만 견디면 된다"): P4H_rr 에서 외란만 0.
+    강건함은 시작 상태 퍼짐 (실기 자세 281 개 + 위치 ±1 mm·1.5°) 이 맡음. 예측: 놓침이 규칙 (외란 없음) 수준으로, 성공 > 규칙 기준선 (외란 없음)"""
+    h3_force_n: float = 0.0
+    h3_torque_nm: float = 0.0
+    h3_on_prob: float = 0.0
