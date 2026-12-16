@@ -697,6 +697,42 @@ gym.register(
 )
 
 gym.register(
+    id="Pipet-Grasp4Press-P4Hd2R2S-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hd2R2SEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hd2R2SH-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4Hd2R2SHEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
+    id="Pipet-Grasp4Press-P4Hrr-Direct-v0",
+    entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.env_cfg:Grasp4PressP4HrrEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        "rsl_rl_rma_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaPPORunnerCfg",
+        "rsl_rl_rma_adapt_cfg_entry_point": f"{agents.__name__}.rsl_rl_rma_cfg:RmaAdaptRunnerCfg",
+    },
+)
+
+gym.register(
     id="Pipet-Grasp4Press-P4Hd3-Direct-v0",
     entry_point=f"{__name__}.env_p4f:Grasp4PressP4FEnv",
     disable_env_checker=True,

@@ -18,6 +18,9 @@ parser.add_argument("--rot_deg", type=float, default=3.0)
 parser.add_argument("--settle_s", type=float, default=0.4)
 parser.add_argument("--max_slip_mm", type=float, default=3.0)
 parser.add_argument("--out", required=True)
+parser.add_argument("--inhand_json", default=None, help="12-15: 손 안 피펫 평균 자세를 이 값으로 (r2s_fit_pipette.py 의 fit.json 또는 평균: inhand_p_m, inhand_q_xyzw)")
+parser.add_argument("--inhand_npz", default=None, help="12-15: 손 안 피펫 자세 목록 (npz p0_palm (M,3), q0_palm (M,4) xyzw). env i 는 i %% M 번째 + 잡음")
+parser.add_argument("--hand_q", default=None, help="12-15: 손 관절을 실기 q 로 (npz q 키 중앙값 또는 json q, rad, HAND_DOFS 순서)")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 app = AppLauncher(args).app
@@ -51,6 +54,19 @@ def main():
     names_env = list(u.robot.joint_names)
     hand_names = [names_env[i] for i in u.hand_idx]
     hq = torch.tensor([float(A["joint_pos"][names_sim.index(n)]) for n in hand_names], device=dev)
+    if args.hand_q:
+        import json
+        import numpy as np
+        from pipet_regrasp.scene_cfg import HAND_DOFS
+        qr = np.asarray(json.load(open(args.hand_q))["q"]) if args.hand_q.endswith(".json") else np.median(np.load(args.hand_q)["q"], axis=0)
+        hq = torch.tensor([float(qr[HAND_DOFS.index(n)]) for n in hand_names], device=dev)
+        print("[snapd] 손 관절 = 실기 q (%s)" % args.hand_q, flush=True)
+    if args.inhand_json:
+        import json
+        J = json.load(open(args.inhand_json))
+        A["inhand_p"] = torch.tensor(J["inhand_p_m"], dtype=torch.float32)
+        A["inhand_q"] = torch.tensor(J["inhand_q_xyzw"], dtype=torch.float32)
+        print("[snapd] 손 안 피펫 평균 = %s (p %s mm)" % (args.inhand_json, (A["inhand_p"] * 1e3).numpy().round(1)), flush=True)
     zero = torch.zeros(N, int(u.cfg.action_space), device=dev)
     with torch.inference_mode():
         env.reset()
@@ -62,8 +78,15 @@ def main():
         pp, pq = u.body_pos(u.palm_body), u.body_quat(u.palm_body)
         dp = (torch.rand(N, 3, device=dev) * 2 - 1) * args.pos_mm * 1e-3
         rv = torch.nn.functional.normalize(torch.randn(N, 3, device=dev), dim=-1) * torch.rand(N, 1, device=dev) * math.radians(args.rot_deg)
-        tp = A["inhand_p"].to(dev) + dp
-        tq = quat_mul(axis_angle_quat(rv), A["inhand_q"].to(dev).expand(N, 4))
+        if args.inhand_npz:
+            import numpy as np
+            Z = np.load(args.inhand_npz); M = Z["p0_palm"].shape[0]; ii = torch.arange(N, device=dev) % M
+            P0 = torch.tensor(Z["p0_palm"], dtype=torch.float32, device=dev)[ii]; Q0 = torch.tensor(Z["q0_palm"], dtype=torch.float32, device=dev)[ii]
+            print("[snapd] 손 안 피펫 자세 목록 %s (%d 개)" % (args.inhand_npz, M), flush=True)
+        else:
+            P0, Q0 = A["inhand_p"].to(dev).expand(N, 3), A["inhand_q"].to(dev).expand(N, 4)
+        tp = P0 + dp
+        tq = quat_mul(axis_angle_quat(rv), Q0)
         wp = pp + quat_apply(pq, tp) + u.scene.env_origins
         wq = quat_mul(pq, tq)
         u.pip.write_root_pose_to_sim_index(root_pose=torch.cat([wp, wq], -1))

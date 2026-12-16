@@ -1,0 +1,68 @@
+{
+ "method": "contact",
+ "touch": [
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  false
+ ],
+ "cost": 6.142247645428166,
+ "pad_signed_mm": {
+  "rh_Finger01_Link05": 0.79,
+  "rh_Finger01_S02": 0.0,
+  "rh_Finger01_S01": 0.0,
+  "rh_Finger02_Link05": 0.0,
+  "rh_Finger02_S04": 0.0,
+  "rh_Finger02_S03": 0.0,
+  "rh_Finger03_Link05": 3.15,
+  "rh_Finger03_S06": 0.0,
+  "rh_Finger03_S05": 0.0,
+  "rh_Finger04_Link05": 0.0,
+  "rh_Finger04_S08": 0.0,
+  "rh_Finger04_S07": 0.0,
+  "rh_Finger05_Link05": -0.47,
+  "rh_Finger05_S10": 0.0,
+  "rh_Finger05_S09": 0.0
+ },
+ "max_pen_mm": 0.16933896552548325,
+ "x_rotvec_rad_trans_mm": [
+  0.004086955546734002,
+  -0.042619877982954135,
+  -0.4199318157626164,
+  -0.6395939008402077,
+  3.950103222369599,
+  2.4413299165867555
+ ],
+ "inhand_p_m": [
+  -0.15746830879073853,
+  -0.05586791714344605,
+  0.03284822958816437
+ ],
+ "inhand_q_xyzw": [
+  0.5292850046603508,
+  0.15647846133568744,
+  0.7591218977803602,
+  0.34511710952958063
+ ],
+ "vs_sim": {
+  "d_pos_mm_palm": [
+   1.48,
+   -4.17,
+   1.55
+  ],
+  "d_pos_norm_mm": 4.687482009244216,
+  "tilt_deg": 2.43515255842691,
+  "roll_deg": -24.060320726463182
+ }
+}

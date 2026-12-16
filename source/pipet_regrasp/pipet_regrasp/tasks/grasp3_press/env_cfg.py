@@ -965,6 +965,13 @@ class Grasp4PressP4Hd2EnvCfg(Grasp4PressP4HdEnvCfg):
 
 
 @configclass
+class Grasp4PressP4Hd2R2SEnvCfg(Grasp4PressP4Hd2EnvCfg):
+    """P4H_r2s (2026-12-15 밤): P4H_d2 와 같고 시작 상태 하나만 바꿈 = 실기 RealSense 로 잰 손 안 피펫 자세 + 실기 손 관절각
+    (scripts/r2s_fit_pipette.py -> p0d_make_snap.py --inhand_json --hand_q). 학습·평가·묶음 대조가 같은 시작 상태를 쓰게 task 로 둔다."""
+    h2_snapshot: str = os.path.join(P4_DIR, "snap_r2s_1215.pt")
+
+
+@configclass
 class Grasp4PressP4Hd3EnvCfg(Grasp4PressP4Hd2EnvCfg):
     """P4H_d3 (2026-12-12 저녁, 안 B): P4H_d2 가 대기 구간에 버튼을 미리 5.8 mm 눌러 (딸깍 시작부터 재는 밀림을 피함)
     '딸깍 시작 때 5 mm 이상 눌림 = 성공 아님' 규칙에 걸려 성공 35 -> 18 %. -> 언제 눌러도 됨 (그 규칙 끔, 미리 누르기 벌점 0),
@@ -991,3 +998,22 @@ class Grasp4PressP4HeEnvCfg(Grasp4PressP4Hd2EnvCfg):
     lam_lr: float = 0.002
     lam_max: float = 5.0
     lam_gate_succ: float = 0.4
+
+
+@configclass
+class Grasp4PressP4Hd2R2SHEnvCfg(Grasp4PressP4Hd2R2SEnvCfg):
+    """P4H_r2s_h (2026-12-16 01:50, 사용자 23:23 선택 '외란 절반'): P4H_r2s 에서 외란만 절반 (2 N·0.05 N·m -> 1 N·0.025 N·m).
+    P4H_r2s teacher 평가 8.2 %, 실패 794/1024 가 놓침 (끝까지 버팀 22 %). 외란 없는 규칙 판정은 놓침 0.3 % -> 새 시작 쥐기 (엄지·검지 힘 0) 가 2 N 외란을 못 버팀.
+    예측: 놓침 78 -> 30 % 아래, 성공 8 -> 30 % 위. P4H_r2s model_6649 에서 이어서"""
+    h3_force_n: float = 1.0
+    h3_torque_nm: float = 0.025
+
+
+@configclass
+class Grasp4PressP4HrrEnvCfg(Grasp4PressP4Hd2R2SEnvCfg):
+    """P4H_rr (2026-12-16 09:20, 사용자 선택): P4H_r2s 에서 엄지만 바꿈 = 규칙 push_tip (실기 4/4 딸깍, sim 새 시작 상태 딸깍 95 %·놓침 0.3 %) + 정책 보정 ± 0.15 rad.
+    근거: P4H_r2s_S 는 외란을 꺼도 성공 5.1 %·놓침 83 % -> 외란이 아니라 정책 엄지 움직임이 피펫을 쳐 떨어뜨림 (옛 시작에서 배운 버릇, 추측).
+    검지·3지·보상·외란 (2 N)·시작 상태는 P4H_r2s 그대로. 예측: 놓침 < 5 %, 성공 > 규칙 (밀림 기준 통과 38 %). P4H_r2s model_6649 에서 이어서"""
+    free_joints: tuple = (4, 5, 6, 7)
+    thumb_rule_push4: tuple | None = (0.2335, -1.1245, 1.309, 1.1836)   # deploy/bundles/P4G_a_S/bundle.json push_tip_rad[:4] (real2sim_probe --rule_push 와 같음)
+    thumb_res_rad: float = 0.15

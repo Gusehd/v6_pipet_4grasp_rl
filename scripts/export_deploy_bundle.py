@@ -119,6 +119,8 @@ def main():
              residual_thumb_scale=float(getattr(c, "residual_thumb_scale", 1.0)))
     b.update(free_joints=[int(j) for j in getattr(c, "free_joints", ())], free_delta_rad=float(getattr(c, "free_delta_rad", 0.0)),   # P4H (12-11)
              start_push3_deg=float(getattr(c, "start_push3_deg", 0.0)))
+    if getattr(c, "thumb_rule_push4", None) is not None:                 # P4H_rr (12-16)
+        b.update(thumb_rule_push4=[float(v) for v in c.thumb_rule_push4], thumb_res_rad=float(c.thumb_res_rad))
     snap = getattr(u, "snap", None)
     if snap is not None:                                                 # P4G 등 저장본에서 시작하는 env (2026-12-10): 넘겨받는 시각·상태
         S = {k: v.cpu() for k, v in snap.items()}

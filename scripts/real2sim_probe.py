@@ -28,6 +28,9 @@ parser.add_argument("--real", default=None, help="실기 기록 (npz 또는 csv)
 parser.add_argument("--real_q", action="store_true", help="실기 q 평균으로 sim 손 자세·목표를 덮어씀")
 parser.add_argument("--out", default=None, help="sim 기록 npz")
 parser.add_argument("--pip_shift", default="", help="피펫을 손바닥 좌표에서 x,y,z mm 옮겨 시작 (12-14: 기하 갭 sweep)")
+parser.add_argument("--pip_grid", default=None, help="12-15: npy (M, 4) = dx, dy, dz [mm 손바닥], roll [deg 피펫 축]. env i 는 행 i % M (한 번에 M 개 자세)")
+parser.add_argument("--pip_roll", type=float, default=0.0, help="12-15: 피펫을 자기 축 (root z) 둘레로 이만큼 돌려 시작 [deg]")
+parser.add_argument("--rule_push", action="store_true", help="12-15: 2 s 뒤 엄지를 실기 규칙처럼 push_tip 목표로 (800 mA 는 env 딸깍 구간 그대로). 실기 규칙 = 4/4 딸깍, 피펫 거의 안 움직임")
 parser.add_argument("--h3", type=float, default=0.0, help="몸통 외란 (팔 흔들림 흉내) 켤 확률. 0 = 끔 (시작 파지만), 학습 설정은 0.7")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
@@ -109,6 +112,31 @@ def main():
             print(f"[r2s] 경고: 잔차 한계를 넘는 관절은 잘림: " + ", ".join(HAND_DOFS[j][3:] for j in torch.nonzero(off.abs() > rmax).flatten().tolist()))
         act[:] = (off / rmax).clamp(-1, 1)                    # 행동 20 칸 = 손 관절 잔차 (env 순서 = HAND_DOFS). 딸깍 구간은 잔차 한계가 달라 크기가 바뀜
 
+    if args.pip_grid:
+        from pipet_regrasp.click import quat_apply, quat_mul
+        G = torch.tensor(np.load(args.pip_grid), dtype=torch.float32, device=dev)
+        g = G[torch.arange(N, device=dev) % G.shape[0]]
+        h = torch.deg2rad(g[:, 3]) / 2
+        rz = torch.stack([torch.zeros_like(h), torch.zeros_like(h), torch.sin(h), torch.cos(h)], -1)
+        rp = u.pip.data.root_pose_w.torch.clone()
+        rp[:, 3:] = quat_mul(rp[:, 3:], rz)
+        rp[:, :3] += quat_apply(u.body_quat(u.palm_body), g[:, :3] * 1e-3)
+        u.pip.write_root_pose_to_sim_index(root_pose=rp)
+        u.pip.write_root_velocity_to_sim_index(root_velocity=torch.zeros(N, 6, device=dev))
+        for _ in range(4):
+            env.step(act)
+        print(f"[r2s] 피펫 자세 격자 {G.shape[0]} 개 (env 당 {N // G.shape[0]})")
+    if args.pip_roll:
+        from pipet_regrasp.click import quat_mul
+        h = math.radians(args.pip_roll) / 2
+        rz = torch.tensor([0.0, 0.0, math.sin(h), math.cos(h)], device=dev).expand(N, 4)   # xyzw, 피펫 자기 z 둘레
+        rp = u.pip.data.root_pose_w.torch.clone()
+        rp[:, 3:] = quat_mul(rp[:, 3:], rz)
+        u.pip.write_root_pose_to_sim_index(root_pose=rp)
+        u.pip.write_root_velocity_to_sim_index(root_velocity=torch.zeros(N, 6, device=dev))
+        for _ in range(4):
+            env.step(act)
+        print(f"[r2s] 피펫 자기 축 둘레 {args.pip_roll}° 돌림 (정착 4 step)")
     if args.pip_shift:
         from pipet_regrasp.click import quat_apply
         dv = torch.tensor([float(v) for v in args.pip_shift.split(",")], device=dev) * 1e-3
@@ -128,7 +156,15 @@ def main():
     T = int(round(args.secs / u.step_dt))
     rec = {k: [] for k in ("q", "target", "current", "tactile", "finger_n", "slip_mm", "slip_deg", "btn_mm")}
     gone = torch.zeros(N, dtype=torch.bool, device=dev)
+    if args.rule_push:
+        import json as _json
+        push4 = torch.tensor(_json.load(open("deploy/bundles/P4G_a_S/bundle.json"))["push_tip_rad"][:4], device=dev)
+        t_click = int(round(2.0 / u.step_dt))
+        fd = float(u.cfg.free_delta_rad)
+        assert 0 in getattr(u.cfg, "free_joints", ()), "--rule_push 는 엄지가 자유 관절인 task (P4H) 만"
     for t in range(T):
+        if args.rule_push and t >= t_click:                              # 엄지 목표를 push_tip 쪽으로 (step 당 최대 free_delta)
+            act[:, :4] = ((push4 - u.hand_target[:, :4]) / fd).clamp(-1, 1)
         _, _, term, trunc, _ = env.step(act)
         d = u.robot.data
         rec["q"].append(d.joint_pos.torch[:, u.hand_idx].clone())
@@ -156,6 +192,15 @@ def main():
         fn = np.median(S["finger_n"][i], 0)
         print(f"  t={ts:.1f}s 손 안 밀림 중앙 {np.median(S['slip_mm'][i]):.1f} mm / {np.median(S['slip_deg'][i]):.1f}°, 90% {np.percentile(S['slip_deg'][i], 90):.1f}° | "
               f"손가락 힘 중앙 " + " ".join(f"{FINGER[f]} {fn[f]:.2f}" for f in range(5)) + " N | 버튼 " + f"{np.median(S['btn_mm'][i]):.1f} mm")
+    if args.rule_push:
+        i2 = int(round(2.0 / u.step_dt))
+        bmax = S["btn_mm"][i2:].max(0)
+        smax, dmax = S["slip_mm"][i2:].max(0) - S["slip_mm"][i2 - 1], S["slip_deg"][i2:].max(0) - S["slip_deg"][i2 - 1]
+        alive = ~S["gone"]
+        print(f"[r2s] 규칙 누르기: 버튼 최대 중앙 {np.median(bmax):.1f} mm, 10 mm 이상 {np.mean(bmax >= 10) * 100:.1f} % | "
+              f"누르는 동안 더 밀림 중앙 {np.median(smax[alive]):.1f} mm / {np.median(dmax[alive]):.1f}°, 5 mm·5° 안 {np.mean((smax < 5) & (dmax < 5) & alive) * 100:.1f} %")
+        qth = np.degrees(S["q"][:, :, 2])
+        print(f"[r2s] 엄지 J03 (굽힘) 시작 {np.median(qth[i2 - 1]):.1f}° -> 끝 {np.median(qth[-1]):.1f}° (실기: 딸깍 때 J2 ≈ 57°, 막힘)")
     w = slice(0, min(int(round(2.0 / u.step_dt)), len(tt)))              # 실기 기록 2 s 와 같은 창
     sim_q = S["q"][w].mean((0, 1)); sim_tg = S["target"][w].mean((0, 1)); sim_c = S["current"][w].mean((0, 1)); sim_t = S["tactile"][w].mean((0, 1))
     sim_on = (S["tactile"][w] >= tc["contact_abs_hpa"]).mean((0, 1)) * 100
@@ -177,7 +222,7 @@ def main():
             line += f" || {rtac[:, k].mean():7.1f} {ron:5.0f} %" + ("  <-- 접촉 다름" if (ron >= 50) != (sim_on[k] >= 50) else "")
         print(line)
     if args.out:
-        np.savez_compressed(args.out, joints=np.array(HAND_DOFS), pads=np.array(TACTILE18), args=str(vars(args)), **S)
+        np.savez_compressed(args.out, joints=np.array(HAND_DOFS), pads=np.array(TACTILE18), args=str(vars(args)), p0_palm=p0.cpu().numpy(), q0_palm=q0.cpu().numpy(), **S)   # p0, q0: 정착 뒤 손 안 피펫 자세 (12-15, 시작 상태 만들기용)
         print(f"\n[r2s] 저장 {args.out}")
     env.close()
 

@@ -564,6 +564,17 @@ class Grasp3PressEnv(DirectRLEnv):
                 self._free_mask = torch.zeros(1, 20, dtype=torch.bool, device=self.device)
                 self._free_mask[0, list(fj)] = True
             tgt = torch.where(self._free_mask, self.hand_target + a * self.cfg.free_delta_rad, tgt)
+        p4 = getattr(self.cfg, "thumb_rule_push4", None)                 # P4H_rr (12-16): 엄지 4 관절 = 규칙 push_tip (딸깍 구간부터 step 당 최대 free_delta 로 다가감) + 정책 보정 ± thumb_res_rad
+        if p4 is not None:
+            if not hasattr(self, "_thumb_base"):
+                self._thumb_base = self.hand_target[:, :4].clone()
+                self._push4 = torch.tensor(p4, device=self.device)
+            self._thumb_base = torch.where(first, self.hand_target[:, :4], self._thumb_base)   # 에피소드 첫 step: 시작 쥐기의 엄지 목표
+            fd = self.cfg.free_delta_rad
+            step = (self._push4 - self._thumb_base).clamp(-fd, fd)
+            self._thumb_base = torch.where((k + 1 > self.n_policy)[:, None], self._thumb_base + step, self._thumb_base)
+            tgt = tgt.clone()
+            tgt[:, :4] = self._thumb_base + a[:, :4] * self.cfg.thumb_res_rad
         tgt = torch.max(torch.min(tgt, self.upper), self.lower)
         self.hand_target = torch.where(in_policy[:, None], tgt, self.hand_target)
         self.prev_action = torch.where(in_policy[:, None], raw, self.prev_action)   # 관측에 들어가는 직전 행동 = 정책이 낸 값

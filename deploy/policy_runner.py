@@ -185,6 +185,14 @@ class PolicyRunner:
         if fj:
             fj = list(fj)
             tgt[fj] = self.hand_target[fj] + a[fj] * float(self.b["free_delta_rad"])
+        p4 = self.b.get("thumb_rule_push4")                              # P4H_rr (12-16): 엄지 = 규칙 push_tip (딸깍 구간부터 step 당 최대 free_delta) + 정책 보정 ± thumb_res_rad (env 와 같은 순서)
+        if p4 is not None:
+            if k <= self.k0 or not hasattr(self, "thumb_base"):
+                self.thumb_base = self.hand_target[:4].copy()
+            if k + 1 > self.n_policy:
+                fd = float(self.b["free_delta_rad"])
+                self.thumb_base = self.thumb_base + np.clip(np.asarray(p4) - self.thumb_base, -fd, fd)
+            tgt[:4] = self.thumb_base + a[:4] * float(self.b["thumb_res_rad"])
         self.hand_target = np.clip(tgt, self.lower, self.upper)
         self.prev_action = raw
         if k < self.n_policy:
