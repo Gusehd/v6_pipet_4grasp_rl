@@ -1,0 +1,4 @@
+run,mode,empty,grip_memo,thumb_j2_deg,button_ok,stop_reason,n_tags,tags,summary
+1,policy_full,0,,76.8,1,,0,,
+2,policy_full,0,,31.5,0,누르기 중 손 과부하 0x0001 (t = 5.4 s),0,,
+3,policy_full,0,,37.6,0,,0,,

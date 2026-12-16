@@ -142,6 +142,9 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
     rdy, push = np.asarray(rdy, dtype=np.float64), np.asarray(push, dtype=np.float64)
     start = rdy.copy() if start is None else np.asarray(start, dtype=np.float64)
     virtual = bool(np.abs(start[:4] - rdy[:4]).max() > 0.5)
+    all20 = runner is not None and runner.b.get("policy_fingers") == "all"  # P4H (12-15~): 엄지도 정책 (목표·전류 20 개 그대로, 규칙 push_tip 안 씀)
+    if all20 and virtual:
+        raise ValueError("엄지까지 정책인 묶음은 엄지 든 자세 (--thumb-pose up) 로 시작할 수 없다")
     if runner is not None:
         runner.start_from(hand_target=runner.deg_to_rad(rdy))
         runner._vth = None
@@ -173,7 +176,8 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
             act = np.zeros(20)
             if runner is not None:
                 tgt, ma_p = policy_step(runner, r, virtual)
-                fingers = runner.rad_to_deg(tgt)[4:20]
+                pol = runner.rad_to_deg(tgt)
+                fingers = pol[4:20]
                 ma[4:20] = ma_p[4:20]
                 act = runner.prev_action
             else:
@@ -183,7 +187,13 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
                 fingers = goal[4:20] + np.clip(d, -max_step_deg, max_step_deg)
                 clipped += 1
             goal[4:20] = fingers
-            if i < N_WAIT:                                                  # 엄지: 규칙 (start -> push_tip)
+            if all20:                                                       # 엄지: 정책 (같은 step 제한)
+                d = pol[:4] - goal[:4]
+                if np.abs(d).max() > max_step_deg:
+                    clipped += 1
+                goal[:4] += np.clip(d, -max_step_deg, max_step_deg)
+                ma[:4] = ma_p[:4]
+            elif i < N_WAIT:                                                # 엄지: 규칙 (start -> push_tip)
                 goal[:4] = start[:4]
             else:
                 goal[:4] = start[:4] + (push[:4] - start[:4]) * min_jerk((t - N_WAIT * DT) / RAMP_S)
@@ -427,7 +437,7 @@ def main():
                 runs_w.writerow([n, mode, int(a.empty), grip, "", "", "", 0, "", f"saved {saved}" if saved else "저장 안 함"])
                 runs_f.flush()
             else:
-                if not ask(f"6 초 루프 시작할까요? ({'정책' if runner is not None else '규칙'} 4지 + 규칙 엄지)"):
+                if not ask(f"6 초 루프 시작할까요? ({'정책 20 관절 (엄지 포함)' if runner is not None and runner.b.get('policy_fingers') == 'all' else ('정책' if runner is not None else '규칙') + ' 4지 + 규칙 엄지'})"):
                     break
                 # 5. 6 초 루프
                 tagger.start(n, mode)
