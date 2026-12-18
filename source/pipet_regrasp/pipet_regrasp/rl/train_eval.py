@@ -23,9 +23,16 @@ def eval_episode(env, policy, video=None):
     rec = {k: torch.full((n,), float("nan"), device=dev) for k in ("success", "fail", "btn_mm", "hold_s", "steps", "torque_sum")}
     orig = u._reset_idx
 
+    # 12-16 진단: EVAL_EPISODE=k 면 env 마다 k 번째 에피소드를 센다 (기본 1). 학습은 2 번째 이후 에피소드를 계속 도는데
+    # 평가는 첫 에피소드만 봐서, 저장본 reset 이 무언가를 덜 복원하면 둘이 다른 상황을 본다 (P4H_rr0z 학습 로그 30-50 % vs 평가 6 %).
+    want = int(os.environ.get("EVAL_EPISODE", "1"))
+    nseen = torch.zeros(n, dtype=torch.long, device=dev)
+
     def hooked(env_ids):
         ids = torch.as_tensor(env_ids, device=dev, dtype=torch.long) if env_ids is not None else torch.arange(n, device=dev)
         ids = ids[torch.isnan(rec["success"][ids])]
+        nseen[ids] += 1
+        ids = ids[nseen[ids] >= want]
         if len(ids):
             rec["success"][ids] = u.success[ids].float()
             rec["fail"][ids] = u.fail_reason[ids].float()
@@ -53,7 +60,7 @@ def eval_episode(env, policy, video=None):
         with torch.inference_mode():                                     # env 버퍼가 inference tensor 라 reset 도 이 안에서 해야 한다
             obs, _ = env.reset()
             u._reset_idx = hooked                                        # reset 뒤에 건다 (reset 자체는 세지 않는다)
-            for _ in range(int(u.max_episode_length) + 2):
+            for _ in range(want * (int(u.max_episode_length) + 2)):
                 obs, _, _, _ = env.step(policy(obs))
                 if video is not None:
                     video._write()

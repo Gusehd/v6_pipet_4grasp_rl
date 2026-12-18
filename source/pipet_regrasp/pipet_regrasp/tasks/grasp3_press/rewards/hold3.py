@@ -519,6 +519,38 @@ class P4HdRewards(RewardsCfg):
 
 
 @configclass
+class P4HhRewards(RewardsCfg):
+    """P4H_h (2026-12-16 20:20, 사용자: "엄지·검지도 줄여야 한다, 엄지엔 상대적으로 덜, 피크 벌점은 빼고"): P4Hd 에서 발열 벌점만 바꿈.
+    torque3 (중지·약지·소지 12 관절, λ 1) -> heat (20 관절 가중 평균 (τ/τ_ref)², 엄지 가중 0.3, λ 1). 실기 정책 검지 전류가 규칙의 3 배였는데 벌점에서 빠져 있었다.
+    예측: 검지·3지 전류 확실히 줄고 엄지는 조금, 성공률은 크게 안 떨어짐 (떨어지면 엄지 가중을 더 낮춤).
+    + 20:45 덜 누르기 구멍 막기: 끝까지 돌았는데 10 mm 못 누르면 -30 (unpressed). P4H_rr0z/rr0s 가 50 회 만에 10 mm 도달 95.7 -> 13 % 로 빠짐
+      (덜 누르면 밀림 벌점이 작고, 실패로 끝나지 않으니 벌점 0). 성공 +30 과 합쳐 누르기 성공·실패 차이 60. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hh"
+    succ_reward: float = 30.0
+    fail_penalty: float = 10.0
+    fail_penalty_click: float | None = 10.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0     # P4Hd 1.0 -> heat 로 옮김
+    heat_lambda: float = 1.0
+    heat_fingers: str = "all"
+    heat_thumb_w: float = 0.3
+    w_unpressed: float = 30.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 1.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
 class P4Hd3Rewards(RewardsCfg):
     """P4H_d3 (2026-12-12 저녁, 안 B): 대기 구간에 눌러도 됨 -> 미리 누르기 벌점 0. 나머지 P4Hd 그대로. RewardsCfg 직접 상속 규칙으로 전부 복사"""
     name: str = "P4Hd3"
@@ -590,4 +622,331 @@ class P4HeRewards(RewardsCfg):
     w_pre_press: float = 0.5
     w_click_slip: float = 1.0
     w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HrRewards(RewardsCfg):
+    """P4H_r (2026-12-17 낮, 사용자: "5 mm·5° 는 하쉬, task 가 되는 만큼 완화. 떨어뜨림은 절대 안 됨. 전류·열 벌점은 강하게"):
+    P4Hh 에서 바꾼 것 - 실패 10 -> 50, 덜 누름 30 -> 50 (판정이 느슨해져도 '안 됨' 은 강하게), 발열 λ 1 -> 3 (성공 +30 과 같은 크기),
+    밀림 벌점 기준을 판정과 분리해 5 mm·5° 고정 + 가중 1 -> 0.5 (판정은 env cfg 에서 9 mm·8°). 계획 docs/plan_relax_heat_1217.md.
+    예측: 새 판정 성공 89.5 % (7350) -> 95 % 이상, 4지 토크 합 5.6 -> 규칙 4.35 아래. RewardsCfg 직접 상속 규칙으로 전부 복사"""
+    name: str = "P4Hr"
+    succ_reward: float = 30.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 3.0
+    heat_fingers: str = "all"
+    heat_thumb_w: float = 0.3
+    w_unpressed: float = 50.0
+    w_click_ok: float = 2.0
+    w_pre_dist: float = 0.5
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 1.0
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.5
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.5
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HsRewards(RewardsCfg):
+    """P4H_s (2026-12-17 오후, 사용자 승인): '성공이 보상의 주인' 으로. P4Hr 에서 바꾼 것 (설계 의도 하나에 묶인 세 가지, docs/plan_relax_heat_1217.md 8 절):
+    1) 매 step 열 벌점 (λ 3) 끔 -> 성공했을 때만 효율 보너스 +B x max(0, 1 - H/H_rule), B 30. P4H_r 는 성공을 팔아 전류를 줄였다 (93.9 -> 80.7 %)
+    2) H = 관절별 (τ/τ_ref)² 시간 평균의 p-노름 p 4 (가장 뜨거운 관절이 결정, 엄지 가중 0.3). 평균이면 검지·중지 쏠림이 묻힘
+    3) 유도 항 1/3 (click_depth 1 -> 0.3, pre_dist 0.5 -> 0.15, click_ok 2 -> 0.7, face_hold 0.5 -> 0.15), 성공 +30 -> +100. 유도 항 합 +136 이 성공 신호를 덮고 있었다
+    예측: 성공률이 출발점 (P4H_r 7350 약 94 %) 근처를 지키며 가장 뜨거운 관절 (중지) 전류부터 내려감. 성공과 전류가 같이 내려가면 안 됨"""
+    name: str = "P4Hs"
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 0.0
+    heat_fingers: str = "all"
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    w_eff_bonus: float = 30.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.5
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.15
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Hs6Rewards(RewardsCfg):
+    """P4H_s6 (2026-12-17 저녁, 사용자 승인 "다 추천대로"): P4Hs 에서 효율 보너스 B 30 -> 6 하나만 바꿈 (설계는 RewardsCfg 직접 상속 규칙이라 P4Hs 필드를 복사).
+    P4H_s2 (B 30) 7350 -> 7450: 성공 93.6 -> 86.9 %, H 0.230 -> 0.197, 4지 토크 6.76 -> 5.10. 성공 조건부여도 기울기 B/H_rule = 230 /H 라
+    H 0.07 을 줄여 얻는 +14 /에피소드 > 성공 6.7 %p 잃는 -10 (성공 +100 / 실패 -50). B 6 이면 +2.8 < 성공 2 %p 의 3 -> 거래가 손해.
+    예측: 성공 ~93 % 유지, 전류는 성공을 안 깎는 만큼만 천천히 감소 (안 줄 수도 있음)."""
+    name: str = "P4Hs6"
+    w_eff_bonus: float = 6.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 0.0
+    heat_fingers: str = "all"
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.5
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.15
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Hs0Rewards(RewardsCfg):
+    """P4H_s0 (2026-12-17 21:20, 사용자 승인 "추천대로"): 대조군. P4Hs6 에서 효율 보너스 6 -> 0 (열 유인 전혀 없음) 하나만 바꿈.
+    P4Hr (λ3) / P4Hs (B 30) / P4Hs6 (B 6) 모두 7350 -> 7450 에서 성공 93.6 -> 약 87 %, 4지 토크 6.8 -> 약 5.15 로 똑같이 감.
+    가설: 열 보상 탓이 아니라 7350 이 튄 점 (rr0c 별도 평가 100 회마다 ±15 %p 출렁임, 7350 은 lr 점프 1 회 갱신으로 세게 쥐게 된 점) -> 평균으로 돌아감.
+    예측: 가설이 맞으면 B 0 이어도 약 87 % 로 떨어짐. 93 % 를 지키면 열 항이 원인 (가설 틀림)."""
+    name: str = "P4Hs0"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 0.0
+    heat_fingers: str = "all"
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.5
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.15
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HtRewards(RewardsCfg):
+    """P4H_t (2026-12-18 01:30, 사용자 승인): "평소엔 헐겁게, 엄지가 누를 때만 4지를 꽉". 설계 의도 하나에 묶인 변경 (P4Hs0 대비):
+    1) 자세 유지 압력 끔: 밀림 벌점 click_slip 0.5 -> 0, 면 유지 face_hold 0.15 -> 0 (누르기 전부터 꽉 쥐게 만든 압력)
+    2) 매 step 4지 (검지~소지, 엄지 뺌) 전류² 벌점 heat_lambda 2.8, heat_fingers four. 규칙 수준 4지 토크 (4.35 N·m·s) 면 에피소드 합 약 -15
+       (성공·실패 차이 150 의 10 %). 근거: P4H_r (λ3, 20 관절 엄지 가중 0.3) 에피소드 열 항 약 -35 에서 환산 (추측 계산, smoke 로 확인)
+    3) 판정 (env cfg): 누름 7 mm 0.1 s (사용자: 실기 팁 빠짐 6~6.5 mm 의 걸림을 넘김), 밀림 20 mm·15° (재파지가 되돌림)
+    변화율·관절 상한 hinge 벌점은 넣지 않음 (사용자 질문 -> 전류 제한 위치 제어가 이미 순간 최대를 막음, 떨림은 지표 dt4 로 보고 필요하면 추가)
+    예측: 4지 Σ|τ| 의 누름/나머지 비율이 커지고 (나머지가 줄고), 에피소드 4지 토크 합 < 7350 (6.8), 성공 (7 mm·20·15) 은 7350 수준 유지."""
+    name: str = "P4Ht"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Ht2Rewards(RewardsCfg):
+    """P4H_t2 (2026-12-18 01:50, 사용자 승인): P4Ht + 4지 피크 벌점 (w_peak4 20). 판정 깊이는 10 mm 로 되돌림 (env cfg).
+    사용자: 전류 총량 (제곱 벌점) 과 별개로 맥스 피크가 튀지 않게. 7350 4지 에피소드 최대 |τ| 중앙 0.346 N·m (τ/τref 1.02) vs 규칙 0.188 (0.55)
+    -> w 20 이면 7350 -20, 규칙 수준 -11 (제곱 벌점 7350 -36 / 규칙 -15 와 비슷한 크기). 변화율·관절 hinge 는 안 넣음.
+    예측: 4지 피크가 0.35 에서 규칙 쪽으로, 누르지 않는 구간 4지 토크가 줄고, 성공 (10 mm·20·15) 은 7350 수준 유지."""
+    name: str = "P4Ht2"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HtnRewards(RewardsCfg):
+    """P4H_tn (2026-12-18 01:55, ablation): P4Ht2 에서 피크 벌점만 끔 (w_peak4 0). 나머지 (판정 10 mm·20·15, 전류² λ 2.8) 같음.
+    P4Ht2 와 비교해 피크 항이 4지 피크를 실제로 낮추는지, 성공을 깎는지 가른다 (보상 항은 ablation 으로 정당화)."""
+    name: str = "P4Htn"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 0.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HtrRewards(RewardsCfg):
+    """P4H_tr (2026-12-18 03:10, 사용자 위임 "밤에 알아서"): P4Ht2 에서 하나만 바꿈 - 전류² 벌점을 누르기 (딸깍) 구간 밖에서만.
+    근거: P4Ht2 7350->7500 에서 줄어든 4지 토크는 주로 누르는 중 (1.40->0.96 N·m), 나머지는 0.74->0.65 로 조금. 누를 때 덜 쥐어 밀림 3.8->5.3 mm,
+    못 누름 (<3 mm) 3.3->5.5 %, 성공 94.9->92.2 %. 누르기 구간에 전류 벌점이 없으면 그때는 쥐고, 나머지 구간만 헐겁게 (사용자 목표 "누를 때만 꽉").
+    피크 벌점 (w 20) 은 에피소드 전체 그대로 -> 누를 때도 튀지 않게. (같이 바뀌는 것: 벌점이 걸리는 시간이 줄어 전류² 총 벌점 크기도 줄어듦)
+    예측: 성공 7350 수준 (약 95 %) 회복, 나머지 구간 4지 토크 < 0.65, 누름/나머지 비율 > 1.9, 4지 피크 약 0.3 이하."""
+    name: str = "P4Htr"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_rest_only: bool = True
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Ht0Rewards(RewardsCfg):
+    """P4H_t0 (2026-12-18 05:35, 대조군, 사용자 위임 "밤에 알아서"): P4Ht2 에서 전류 벌점 둘 다 끔 (heat 0, peak 0). 판정·나머지 같음.
+    P4Ht2·P4Htn 이 7350 에서 이어 학습하며 같이 떨어짐 (94 -> 87~75 %). 전류 벌점이 없어도 떨어지면 원인은 보상이 아니라 이어 학습 자체."""
+    name: str = "P4Ht0"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 0.0
+    heat_fingers: str = "four"
+    w_peak4: float = 0.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
     face_hold_scale_m: float = 0.005

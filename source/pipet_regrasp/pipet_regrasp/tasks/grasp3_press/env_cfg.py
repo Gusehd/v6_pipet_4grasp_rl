@@ -9,7 +9,7 @@ from isaaclab.utils.configclass import configclass
 
 from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
 
-from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4RRewards, PTRewards
+from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4HhRewards, P4HrRewards, P4HsRewards, P4Hs6Rewards, P4Hs0Rewards, P4HtRewards, P4Ht2Rewards, P4HtnRewards, P4HtrRewards, P4Ht0Rewards, P4RRewards, PTRewards
 from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
 
 _DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
@@ -1026,3 +1026,116 @@ class Grasp4PressP4Hrr0EnvCfg(Grasp4PressP4HrrEnvCfg):
     h3_force_n: float = 0.0
     h3_torque_nm: float = 0.0
     h3_on_prob: float = 0.0
+
+
+@configclass
+class Grasp4PressP4Hrr0T0EnvCfg(Grasp4PressP4Hrr0EnvCfg):
+    """P4H_rr0t (2026-12-16 19:20, 사용자: 5지 residual, 잘 누르고·안 떨어뜨리고·누르기 시작 때 손 안 피펫 6DoF 유지, 촉각 없이):
+    P4H_rr0 에서 촉각 입력만 0 (매 에피소드 모든 채널 끊김). 칸은 남겨 둬서 P4H_rr0z0 (residual 0 = 규칙) 에서 이어 학습한다. critic 의 특권 접촉력은 그대로.
+    근거: 실기 촉각은 대부분 0 (검지만 반응), 실기는 이미 tact0 로 돌았다 -> 학습과 배포 입력을 같게.
+    예측: 성공 > 규칙 28.5 % (규칙 실패는 누를 때 밀림 7 mm), 학습 중 결정적 평가 (eval/success) 가 오른다"""
+    dr_tact_drop: float = 1.0
+
+
+@configclass
+class Grasp4PressP4Hrr0T0HEnvCfg(Grasp4PressP4Hrr0T0EnvCfg):
+    """P4H_rr0h (2026-12-16 20:20, 사용자): P4H_rr0s (P4Hrr0T0, std 0.05) 에서 보상만 P4Hd -> P4Hh (발열 벌점 20 관절, 엄지 가중 0.3)."""
+    rewards: RewardsCfg = P4HhRewards()
+
+
+@configclass
+class Grasp4PressP4Hrr0T0HCEnvCfg(Grasp4PressP4Hrr0T0HEnvCfg):
+    """P4H_rr0c (2026-12-16 22:00, 사용자: "3지 접촉 2 개 이상 조건은 빼도 된다. 잘 지탱하려면 어차피 3지를 쓰고, residual 이라 자연스럽게 나올 듯"):
+    P4H_rr0h 에서 성공 판정의 3지 접촉 조건만 뺌 (min_three_contacts 2 -> 0). 근거: rr0h 100 회에서 누르기 99.5 %·밀림 기준 안인데
+    3지 접촉 수가 2.99 -> 2.02 로 줄며 성공 4 % (발열 벌점이 3지를 풀게 함). 남는 판정 = 10 mm 누르기 + 밀림 5 mm·5° + 놓침·기울기 실패 없음.
+    예측: 성공률이 rr0h 보다 크게 오르고, 놓침은 0 근처 유지. 3지 접촉은 지표로 계속 본다"""
+    succ_min_three_contacts: int | None = 0
+
+
+@configclass
+class Grasp4PressP4HrEnvCfg(Grasp4PressP4Hrr0T0HCEnvCfg):
+    """P4H_r (2026-12-17 낮, 사용자): 성공 밀림 판정 5 mm·5° -> 9 mm·8° (실기에서 되는 규칙 모션의 sim 밀림 분포 90 % 지점 8.7 mm / 7.6°,
+    scripts/relax_sweep_1217.py) + 보상 P4Hr (실패·덜 누름 -50, 발열 λ 3, 밀림 벌점 기준 5 mm·5° 고정). 깊이 10 mm 그대로
+    (사용자: 이젝터는 sim 스프링 그대로, 분에 넘치게 누르는 게 낫다 -> 10 mm (sim 행정 12 의 83 %) 를 보수적 기준으로).
+    뒤틀림 (~10 mm·10°) 은 나중에 재파지 정책이 되돌린다. 외란 0, 촉각 끔, 3지 접촉 조건 없음 (rr0c 와 같음)"""
+    succ_max_slip_mm: float | None = 9.0
+    succ_max_slip_deg: float | None = 8.0
+    rewards: RewardsCfg = P4HrRewards()
+
+
+@configclass
+class Grasp4PressP4HsEnvCfg(Grasp4PressP4HrEnvCfg):
+    """P4H_s (2026-12-17 오후): P4Hr 과 판정 (9 mm·8°, 10 mm) 같고 보상만 P4Hs (성공 시 효율 보너스, p-노름 H, 유도 항 1/3, 성공 +100)."""
+    rewards: RewardsCfg = P4HsRewards()
+
+
+@configclass
+class Grasp4PressP4Hs6EnvCfg(Grasp4PressP4HsEnvCfg):
+    """P4H_s6 (2026-12-17 저녁): P4Hs 에서 효율 보너스 30 -> 6 만 바꿈 (rewards/hold3.py P4Hs6Rewards)."""
+    rewards: RewardsCfg = P4Hs6Rewards()
+
+
+@configclass
+class Grasp4PressP4Hs0EnvCfg(Grasp4PressP4HsEnvCfg):
+    """P4H_s0 (2026-12-17 21:20): 대조군. 효율 보너스 0 (rewards/hold3.py P4Hs0Rewards)."""
+    rewards: RewardsCfg = P4Hs0Rewards()
+
+
+@configclass
+class Grasp4PressP4Hs0R15EnvCfg(Grasp4PressP4Hs0EnvCfg):
+    """평가용 (2026-12-17 22:50, 사용자 "추천쪽으로"): 성공 밀림 판정 9 mm·8° -> 15 mm·12°. 보상은 P4Hs0 그대로 (밀림 벌점 기준 5·5 도 그대로).
+    근거: 기존 평가 (s0 7350/7450, s2 7550) 를 판정만 바꿔 다시 세면 15·12 에서 거의 10 mm 도달 천장에 닿음 (20·15 는 +0~1 %p).
+    재파지를 전제로 각도는 넉넉히, 거리는 덜 풀었다 (손 안에서 축 방향 이동은 다시 잡기가 필요해 더 어렵다고 봄, 추측)."""
+    succ_max_slip_mm: float = 15.0
+    succ_max_slip_deg: float = 12.0
+
+
+@configclass
+class Grasp4PressP4Hs0T3EnvCfg(Grasp4PressP4Hs0EnvCfg):
+    """P4H_s0T3 (2026-12-17 22:50, 사용자 "추천쪽으로"): P4H_s0 에서 엄지 보정 범위 ± 0.15 -> ± 0.3 rad 하나만 바꿈.
+    근거: 10 mm 도달 93~95 % 가 성공 천장. 엄지 = 규칙 push_tip + 정책 보정이라 보정 범위가 좁으면 규칙이 못 누르는 경우를 못 고친다 (추측).
+    시작 정책은 7350 의 엄지 4 출력 (마지막 층 행·std) 을 0.5 배 한 것 -> 시작 행동이 7350 과 같다 (logs/rsl_rl/grasp3_press/P4H_T3_init).
+    예측: 10 mm 도달 95 -> 97 % 이상. 안 오르면 못 누름의 원인은 엄지 범위가 아님."""
+    thumb_res_rad: float = 0.3
+
+
+@configclass
+class Grasp4PressP4Hs0T3R15EnvCfg(Grasp4PressP4Hs0T3EnvCfg):
+    """평가용: P4H_s0T3 를 15 mm·12° 판정으로."""
+    succ_max_slip_mm: float = 15.0
+    succ_max_slip_deg: float = 12.0
+
+
+@configclass
+class Grasp4PressP4HtEnvCfg(Grasp4PressP4Hs0EnvCfg):
+    """P4H_t (2026-12-18 01:30, 사용자 승인): 누를 때만 꽉 (rewards/hold3.py P4HtRewards). 판정: 누름 7 mm 0.1 s, 밀림 20 mm·15°. 엄지 ± 0.15 rad 그대로."""
+    succ_max_slip_mm: float = 20.0
+    succ_max_slip_deg: float = 15.0
+    succ_pressed_m: float = 0.007
+    rewards: RewardsCfg = P4HtRewards()
+
+
+@configclass
+class Grasp4PressP4Ht2EnvCfg(Grasp4PressP4HtEnvCfg):
+    """P4H_t2 (2026-12-18 01:50, 사용자 승인): P4Ht + 4지 피크 벌점 (P4Ht2Rewards). 판정 깊이 10 mm 로 되돌림 (사용자: 7 과 10 차이 거의 없음,
+    못 누름은 0~3 mm 라 기준과 무관). 밀림 20 mm·15° 그대로, 엄지 residual ± 0.15 rad 그대로 (자유 엄지는 안 함: ±34° 탐색에서 새로 눌리는 상태 0)."""
+    succ_pressed_m: float | None = None
+    rewards: RewardsCfg = P4Ht2Rewards()
+
+
+@configclass
+class Grasp4PressP4HtnEnvCfg(Grasp4PressP4Ht2EnvCfg):
+    """P4H_tn (2026-12-18, ablation): P4Ht2 에서 피크 벌점만 끔."""
+    rewards: RewardsCfg = P4HtnRewards()
+
+
+@configclass
+class Grasp4PressP4HtrEnvCfg(Grasp4PressP4Ht2EnvCfg):
+    """P4H_tr (2026-12-18 03:10): P4Ht2 에서 전류² 벌점을 누르기 구간 밖에서만 (rewards/hold3.py P4HtrRewards)."""
+    rewards: RewardsCfg = P4HtrRewards()
+
+
+@configclass
+class Grasp4PressP4Ht0EnvCfg(Grasp4PressP4Ht2EnvCfg):
+    """P4H_t0 (2026-12-18, 대조군): P4Ht2 에서 전류 벌점 둘 다 끔."""
+    rewards: RewardsCfg = P4Ht0Rewards()

@@ -52,7 +52,7 @@ class Grasp3PressEnv(DirectRLEnv):
         dev, N = self.device, self.num_envs
         self.demo = Demo()
         self.click_cfg = load_click_cfg()
-        for k in ("max_slip_mm", "max_slip_deg", "hold_s"):          # P4G_b (12-09): 성공 밀림 기준을 cfg 에서 덮어씀 (기본 None = 파일 값). P4H_d2 (12-12): hold_s 도
+        for k in ("max_slip_mm", "max_slip_deg", "hold_s", "min_three_contacts", "pressed_m"):   # 12-18 P4Hc: pressed_m (누름 깊이 판정) 도   # 12-16: min_three_contacts 도 (P4Hrr0T0HC = 0)          # P4G_b (12-09): 성공 밀림 기준을 cfg 에서 덮어씀 (기본 None = 파일 값). P4H_d2 (12-12): hold_s 도
             v = getattr(cfg, "succ_" + k, None)
             if v is not None:
                 self.click_cfg[k] = v
@@ -110,7 +110,10 @@ class Grasp3PressEnv(DirectRLEnv):
         assert not cfg.act_four_only or cfg.policy_fingers == "four", "act_four_only 는 policy_fingers='four' 와 같이 쓴다"
         self.t3_j0 = 4 if cfg.policy_fingers == "four" else 8                # torque3 벌점·heat3 지표의 관절 = 정책 손가락 (4지면 검지부터)
         self.t3_sl = slice(0, 4) if cfg.act_thumb_only else slice(self.t3_j0, 20)   # πT: 엄지 4 관절
-        self.heat_j = list(range(8, 20)) if cfg.rewards.heat_fingers == "three" else list(range(20))
+        self.heat_j = {"three": list(range(8, 20)), "four": list(range(4, 20))}.get(cfg.rewards.heat_fingers, list(range(20)))   # 12-18 P4Hc: "four" = 검지~소지 (엄지 뺌)
+        hw = torch.ones(len(self.heat_j), device=dev)
+        hw[[i for i, j in enumerate(self.heat_j) if j < 4]] = float(getattr(cfg.rewards, "heat_thumb_w", 1.0))
+        self.heat_w = hw / hw.mean()                                         # 가중 평균 (가중치 평균 1 로 맞춤: heat_thumb_w = 1 이면 예전 mean 과 같다)
         print("[reward] 보상 설계 %s: %s" % (cfg.rewards.name or "(이름 없음)", ", ".join(reward_terms(cfg.rewards))))
 
         self._rscale = torch.ones(20, device=dev)
@@ -158,6 +161,8 @@ class Grasp3PressEnv(DirectRLEnv):
         self.ep_qd = torch.zeros(N, device=dev)                 # 에피소드 손 관절 속도 |qd| 평균의 합 [rad/s]
         self.substep = 0
         self.heat_acc = torch.zeros(N, device=dev)              # 정책 step 동안 mean (τ/τ_ref)² 의 평균
+        self.t4abs_acc = torch.zeros(N, 16, device=dev)         # 12-18 P4Ht2: 정책 step 동안 4지 (검지~소지) 관절별 |τ|/τ_ref 평균
+        self.peak4_M = torch.zeros(N, device=dev)               # 12-18 P4Ht2: 에피소드 지금까지 max_j t4abs_acc (피크 벌점 기준)
         self.heat3_acc = torch.zeros(N, device=dev)             # 같은 것, 중지·약지·소지 12 관절만 (지표)
         self.ep_heat3 = torch.zeros(N, device=dev)
         self.ep_inhand = torch.zeros(N, device=dev)             # 에피소드 손 안 피펫 각속도 합 [rad/s] (들기 뒤)
@@ -192,6 +197,7 @@ class Grasp3PressEnv(DirectRLEnv):
         self.fail_reason = torch.zeros(N, dtype=torch.long, device=dev)  # 0 없음 1 낙하 2 기울기 3 힘
         # 에피소드 기록 (extras["log"])
         self.ep_heat = torch.zeros(N, device=dev)
+        self.ep_t2_j = torch.zeros(N, 20, device=dev)                   # 12-17 P4Hs: 관절별 (τ/τ_ref)² 의 정책 step 평균 합 (효율 보너스 H)
         self.ep_cur = torch.zeros(N, device=dev)
         self.ep_steps = torch.zeros(N, device=dev)
         self.prev_warp = torch.zeros(N, device=dev)                     # 직전 빨리 감기 행동 (관측)
@@ -205,6 +211,10 @@ class Grasp3PressEnv(DirectRLEnv):
         self.ep_tau_sum = torch.zeros(N, device=dev)                    # 에피소드 Σ|τ| dt [N·m·s] (손 20 관절, 전 구간)
         self.ep_tau_peak = torch.zeros(N, 20, device=dev)               # 에피소드 관절별 |τ| 최대 [N·m]
         self.ep_tau_j = torch.zeros(N, 20, device=dev)                  # 에피소드 관절별 Σ|τ| dt [N·m·s]
+        # 12-18 P4Hc 지표: 4지 (검지~소지) Σ|τ| 를 '누르는 중 (버튼 >= 1 mm)' 과 나머지로 나눠 쌓음 + 4지 토크 변화량 Σ|Δτ|
+        self.ep_t4_press = torch.zeros(N, device=dev); self.ep_t4_rest = torch.zeros(N, device=dev)
+        self.ep_n_press = torch.zeros(N, device=dev); self.ep_n_rest = torch.zeros(N, device=dev)
+        self.ep_dt4 = torch.zeros(N, device=dev); self.prev_t4 = torch.zeros(N, 16, device=dev)
         self.ep_force_max = torch.zeros(N, device=dev)                  # 에피소드 손가락 피펫 접촉력 최대 [N]
         self.ep_app_force = torch.zeros(N, device=dev)                  # 내려오는 동안 손가락 피펫 접촉력 최대 [N]
         # 딸깍 진단 (2026-11-21): 버튼이 기준 깊이 이상인 동안의 밀림 최대 [mm, deg], 3지 접촉 수 최소, 눌린 시간 [물리 step]
@@ -575,6 +585,9 @@ class Grasp3PressEnv(DirectRLEnv):
             self._thumb_base = torch.where((k + 1 > self.n_policy)[:, None], self._thumb_base + step, self._thumb_base)
             tgt = tgt.clone()
             tgt[:, :4] = self._thumb_base + a[:, :4] * self.cfg.thumb_res_rad
+            to = getattr(self, "thumb_offset_override", None)            # 12-18 전수 탐색: (보정 (N,4) rad, 쓸 env mask (N,)) -> 그 env 는 엄지 = 규칙 + 고정 보정 (정책 엄지 무시). 기본 None
+            if to is not None:
+                tgt[:, :4] = torch.where(to[1][:, None], self._thumb_base + to[0], tgt[:, :4])
         tgt = torch.max(torch.min(tgt, self.upper), self.lower)
         self.hand_target = torch.where(in_policy[:, None], tgt, self.hand_target)
         self.prev_action = torch.where(in_policy[:, None], raw, self.prev_action)   # 관측에 들어가는 직전 행동 = 정책이 낸 값
@@ -587,6 +600,7 @@ class Grasp3PressEnv(DirectRLEnv):
             self._click_begin(start)
         self.substep = 0
         self.heat_acc.zero_()
+        self.t4abs_acc.zero_()
         self.heat3_acc.zero_()
         self.spread_acc.zero_()
         self.spread3_acc.zero_()
@@ -680,7 +694,10 @@ class Grasp3PressEnv(DirectRLEnv):
         # 토크 누적 (직전 물리 step 에 실제로 넣은 토크)
         tau = self.robot.data.applied_torque.torch[:, self.hand_idx] / self.cfg.tau_ref_nm
         t2 = tau.square()
-        self.heat_acc += t2[:, self.heat_j].mean(-1) / self.cfg.decimation
+        hg = (~clicking).float() if getattr(self.cfg.rewards, "heat_rest_only", False) else 1.0   # 12-18 P4Htr: 누르기 구간 (딸깍) 에서는 발열 벌점 없음
+        self.heat_acc += (t2[:, self.heat_j] * self.heat_w).mean(-1) * hg / self.cfg.decimation
+        self.t4abs_acc += tau[:, 4:].abs() / self.cfg.decimation
+        self.ep_t2_j += t2 / self.cfg.decimation
         self.heat3_acc += t2[:, self.t3_sl].mean(-1) / self.cfg.decimation
         per_f = torch.stack([t2[:, f * 4:(f + 1) * 4].sum(-1) for f in range(5)], dim=-1)
         self.spread_acc += per_f.var(dim=-1) / self.cfg.decimation
@@ -694,6 +711,12 @@ class Grasp3PressEnv(DirectRLEnv):
         self.ep_tau_sum += tau_nm.sum(-1) * self.physics_dt
         self.ep_tau_peak = torch.max(self.ep_tau_peak, tau_nm)
         self.ep_tau_j += tau_nm * self.physics_dt
+        t4 = tau_nm[:, 4:]
+        inp = (self.button_pos()[:, self.press_idx] >= 1e-3).float()
+        s4 = t4.sum(-1)
+        self.ep_t4_press += s4 * inp; self.ep_n_press += inp
+        self.ep_t4_rest += s4 * (1 - inp); self.ep_n_rest += 1 - inp
+        self.ep_dt4 += (t4 - self.prev_t4).abs().sum(-1); self.prev_t4 = t4.clone()
         # 딸깍 판정 (매 물리 step, 앞 step 결과 기준)
         if bool(clicking.any()):
             self._click_update(clicking)
@@ -727,7 +750,10 @@ class Grasp3PressEnv(DirectRLEnv):
             ok = pr & (slip_mm < c["max_slip_mm"]) & (slip_deg < c["max_slip_deg"]) & (n3 >= c["min_three_contacts"])
         if getattr(self.cfg, "h2_thumb_only", False):                    # H2t (2026-12-01 사용자): 엄지로 눌러야 성공, 검지는 받치기만
             ok = ok & self.thumb_press_gate()
-        self.ck_now_slip = torch.where(m, 0.5 * (slip_mm / c["max_slip_mm"] + slip_deg / c["max_slip_deg"]), torch.zeros_like(slip_mm))
+        # 12-17 P4Hr: 밀림 벌점 기준을 성공 판정과 분리 (판정 9 mm·8° 로 완화해도 벌점은 5 mm·5° 기준). None = 판정 기준 (예전과 같음)
+        rmm = getattr(self.cfg.rewards, "slip_ref_mm", None) or c["max_slip_mm"]
+        rdeg = getattr(self.cfg.rewards, "slip_ref_deg", None) or c["max_slip_deg"]
+        self.ck_now_slip = torch.where(m, 0.5 * (slip_mm / rmm + slip_deg / rdeg), torch.zeros_like(slip_mm))
         self.ck_now_ok = (m & ok).float()
         # hold_s (2026-11-20 사용자): 조건이 n_click_hold 물리 step 연속으로 맞아야 성공. 깨지면 0 부터
         self.click_hold = torch.where(m & ok, self.click_hold + 1, torch.where(m, torch.zeros_like(self.click_hold), self.click_hold))
@@ -785,6 +811,16 @@ class Grasp3PressEnv(DirectRLEnv):
         rma_priv = clean(torch.cat([rp * 10.0, rq_c, btn, tip_vec * 10.0, dr], dim=-1))
         return {"policy": actor_nd, "critic": clean(torch.cat([actor, priv], dim=-1)), "teacher": full,
                 "priv": rma_priv, "hist": self._hist_update(actor_nd)}
+
+    def heat_H(self):
+        """12-17 P4Hs: 에피소드 열 H = 관절별 h_j = (τ_j/τ_ref)² 시간 평균에 가중 (엄지 heat_thumb_w) 을 곱한 뒤 p-노름 (p = rewards.heat_p).
+        p = 1 이면 가중 평균 (예전 heat 와 같은 꼴), p 가 크면 가장 뜨거운 관절이 결정 (열 고려 보행 논문들: 평균 대신 최고 관절)."""
+        p = float(getattr(self.cfg.rewards, "heat_p", 1.0))
+        h = self.ep_t2_j / self.ep_steps.clamp(min=1)[:, None].float()
+        w = torch.ones(20, device=self.device)
+        w[:4] = float(getattr(self.cfg.rewards, "heat_thumb_w", 1.0))
+        # 가중은 h 에 먼저 곱한다 (h^p 에 곱하면 엄지 0.3 이 실제로는 0.3^(1/p) = 0.74 배라 엄지가 H 를 결정해 버림, 12-17 규칙 H 잴 때 발견)
+        return ((h.clamp(min=0) * w) ** p).mean(-1) ** (1.0 / p)
 
     def _hist_update(self, actor):
         """관절 이력 (N, hist_len x 40): step 마다 [관절각 20, 목표 20] (actor 가 보는 값 그대로 = 잡음·지연 포함). 최신이 맨 뒤.
@@ -1015,6 +1051,7 @@ class Grasp3PressEnv(DirectRLEnv):
                 # 진단 (tensorboard 만)
                 "finished_click_frac": float(done.float().mean()),
                 "heat_mean": float((self.ep_heat[ids] / self.ep_steps[ids].clamp(min=1)).mean()),
+                "task/heat_H": float(self.heat_H()[ids].mean()),
                 "heat3_mean": float((self.ep_heat3[ids] / self.ep_steps[ids].clamp(min=1)).mean()),
                 "current_A_mean": float((self.ep_cur[ids] / self.ep_steps[ids].clamp(min=1)).mean()),
                 "fail_force_thumb": float(((self.fail_reason[ids] == 3) & (self.force_finger[ids] == 0)).float().mean()),
@@ -1089,6 +1126,7 @@ class Grasp3PressEnv(DirectRLEnv):
         self.hold_max[ids] = 0
         self.fail_reason[ids] = 0
         self.ep_heat[ids] = 0.0
+        self.ep_t2_j[ids] = 0.0
         self.ep_heat3[ids], self.ep_inhand[ids], self.ep_hold_steps[ids] = 0.0, 0.0, 0.0
         self.ep_spread3[ids] = 0.0
         self.ep_cur[ids] = 0.0
@@ -1096,6 +1134,9 @@ class Grasp3PressEnv(DirectRLEnv):
         self.ep_tau_sum[ids] = 0.0
         self.ep_tau_peak[ids] = 0.0
         self.ep_tau_j[ids] = 0.0
+        self.ep_t4_press[ids] = 0.0; self.ep_t4_rest[ids] = 0.0; self.ep_n_press[ids] = 0.0; self.ep_n_rest[ids] = 0.0
+        self.ep_dt4[ids] = 0.0; self.prev_t4[ids] = 0.0
+        self.peak4_M[ids] = 0.0
         self.ep_force_max[ids] = 0.0
         self.ep_app_force[ids] = 0.0
         self.ep_act_rate[ids], self.ep_qd[ids], self.act_used[ids] = 0.0, 0.0, 0.0

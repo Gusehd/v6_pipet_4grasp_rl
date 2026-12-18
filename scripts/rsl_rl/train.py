@@ -245,6 +245,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             print(f"[INFO]: Loading model checkpoint from: {resume_path}")
             # load previously trained model
             runner.load(resume_path)
+            # 12-17 RESUME_LR=1: 이어 학습할 때 checkpoint 의 optimizer 학습률을 그대로 쓴다.
+            # rsl_rl 은 alg.learning_rate 를 cfg 값 (1e-3) 으로 두어, adaptive 스케줄이 첫 minibatch 뒤 lr 을 1e-3 으로 되돌린다.
+            # P4H_r model_7350 은 lr 1e-5 에서 저장됐다 -> 이어 학습하면 100 배 점프 (P4Hs 첫 value loss 72346, 100 회 만에 붕괴).
+            if os.environ.get("RESUME_LR", "0") == "1" and agent_cfg.class_name == "OnPolicyRunner":
+                lr_ck = runner.alg.optimizer.param_groups[0]["lr"]
+                print(f"[RESUME_LR] alg.learning_rate {runner.alg.learning_rate} -> checkpoint lr {lr_ck}", flush=True)
+                runner.alg.learning_rate = lr_ck
 
         # dump the configuration into log-directory
         dump_yaml(os.path.join(log_dir, "params", "env.yaml"), env_cfg)
@@ -257,7 +264,29 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 learn_with_eval(runner, env, agent_cfg.max_iterations, args_cli.eval_interval,
                                 os.path.join(log_dir, "videos", "eval") if args_cli.eval_video else None, view=args_cli.eval_view)
             else:
-                runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
+                # 12-17 CRITIC_WARMUP=N: 보상을 바꿔 이어 학습할 때 처음 N 회는 가치 머리 (critic.value) 만 학습, actor (몸통 포함) 고정.
+                # P4Hs 를 P4Hr 7350 에서 이어 학습하자 첫 value loss 72346 (새 critic 으로 시작한 Spark 는 82) 이고 100 회 만에 엄지가 안 누르게 무너짐.
+                # RmaCritic 은 actor 몸통을 같이 쓰므로 큰 가치 오차의 기울기가 정책 몸통을 직접 흔든다.
+                nwarm = int(os.environ.get("CRITIC_WARMUP", "0"))
+                if nwarm > 0:
+                    alg = runner.alg
+                    frozen = [p for p in alg.actor.parameters() if p.requires_grad]
+                    for p in frozen:
+                        p.requires_grad_(False)
+                    lr0 = alg.learning_rate
+                    sched = alg.schedule
+                    alg.schedule = "fixed"                               # KL 이 0 이라 adaptive 면 lr 이 상한까지 오름
+                    print(f"[CRITIC_WARMUP] {nwarm} 회 가치 머리만 학습 (actor {len(frozen)} 텐서 고정, lr {lr0})", flush=True)
+                    runner.learn(num_learning_iterations=nwarm, init_at_random_ep_len=True)
+                    for p in frozen:
+                        p.requires_grad_(True)
+                    alg.schedule, alg.learning_rate = sched, lr0
+                    for g in alg.optimizer.param_groups:
+                        g["lr"] = lr0
+                    print("[CRITIC_WARMUP] 끝 -> actor 학습 켬", flush=True)
+                    runner.learn(num_learning_iterations=agent_cfg.max_iterations - nwarm, init_at_random_ep_len=False)
+                else:
+                    runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
             print(f"Training time: {round(time.time() - start_time, 2)} seconds")
             # close the simulator
             env.close()

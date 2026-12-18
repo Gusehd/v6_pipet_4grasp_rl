@@ -259,8 +259,14 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                                    ("torque_three", u.ep_tau_j[ids][:, 8:].sum(-1)), ("torque_ti", u.ep_tau_j[ids][:, :8].sum(-1))):
                         rec.setdefault(kk, torch.full((N,), float("nan"), device=u.device))[ids] = vv
                 ep_t = (u.physics_dt * u.cfg.decimation * u.ep_steps[ids].clamp(min=1).float())[:, None]
+                if hasattr(u, "heat_H"):                                     # 12-17 P4Hs: 에피소드 열 H (효율 보너스 기준)
+                    rec.setdefault("heat_H", torch.full((N,), float("nan"), device=u.device))[ids] = u.heat_H()[ids]
                 rec.setdefault("tau_j", torch.full((N, 20), float("nan"), device=u.device))[ids] = u.ep_tau_j[ids]          # 2026-12-08 P4: 관절별 토크 합 [N·m·s]
                 rec.setdefault("cur_j_ma", torch.full((N, 20), float("nan"), device=u.device))[ids] = u.ep_tau_j[ids] / ep_t / 1.125 * 1e3   # 관절별 평균 |전류| [mA]
+                if hasattr(u, "ep_t4_press"):                                # 12-18 P4Hc: 4지 Σ|τ| (16 관절 합, N·m) 누르는 중 (버튼 >= 1 mm) 평균 / 나머지 평균 / 물리 step 당 Σ|Δτ|
+                    for kk, vv in (("t4_press", u.ep_t4_press[ids] / u.ep_n_press[ids]), ("t4_rest", u.ep_t4_rest[ids] / u.ep_n_rest[ids].clamp(min=1)),
+                                   ("dt4", u.ep_dt4[ids] / (u.ep_n_press[ids] + u.ep_n_rest[ids]).clamp(min=1))):
+                        rec.setdefault(kk, torch.full((N,), float("nan"), device=u.device))[ids] = vv
                 for k, v in u.dr.items():                                    # 도메인 랜덤화 값 (구간 나누기)
                     rec.setdefault("dr_" + k, torch.full((N,), float("nan"), device=u.device))[ids] = v[ids].float()
             orig(env_ids)
@@ -268,6 +274,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         # 2026-11-26 (H1 준비): RECORD_POSE=1 이면 첫 에피소드 동안 step 마다 손바닥 기준 피펫 자세·버튼 깊이를 남긴다 (<log_dir>/pose_traj_<N>[_tag].npz)
         # ZERO_ACTION=1 이면 행동 0 (= 규칙 기반 기준 동작). checkpoint 는 관측 크기를 맞추려고 그대로 불러 둔다
         rec_pose, zero_act = os.environ.get("RECORD_POSE") == "1", os.environ.get("ZERO_ACTION") == "1"
+        stoch_std = None
+        if os.environ.get("STOCH_ACTION") == "1":
+            _sd = torch.load(resume_path, map_location="cpu", weights_only=False)["actor_state_dict"]
+            stoch_std = (_sd["distribution.std_param"] if "distribution.std_param" in _sd else _sd["distribution.log_std_param"].exp()).to(env.unwrapped.device)
+            print("[eval] 확률적 행동, std", stoch_std.cpu().numpy().round(3))
         T = int(u.max_episode_length) + 5
         if rec_pose:
             from pipet_regrasp.click import pipette_in_palm
@@ -296,6 +307,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 act = policy(obs)
                 if zero_act:
                     act = torch.zeros_like(act)
+                if stoch_std is not None:                                    # 12-16: STOCH_ACTION=1 -> 학습 때처럼 평균 + std x N(0,1) (결정적 평가와 학습 지표 차이 가르기)
+                    act = act + stoch_std * torch.randn_like(act)
                 obs, _, dones, _ = env.step(act)
                 if rec_pose:
                     live = torch.isnan(rec["success"])                       # 첫 에피소드가 아직 안 끝난 env (끝난 env 는 이미 다시 시작)
@@ -354,6 +367,14 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                      np.nanmedian(r["pose_click_max_mm"]), np.nanmedian(r["pose_click_max_deg"]), 100 * np.nanmean(r["pose_click_in"])))
             print("== 토크 합 (전 에피소드 평균) 3지 %.2f / 엄지·검지 %.2f N·m·s | 끝까지 놓치지 않음 %.1f %% | 버튼 성공 %.1f %%"
                   % (np.nanmean(r["torque_three"]), np.nanmean(r["torque_ti"]), 100 * (r["fail"] == 0).mean(), 100 * ok.mean()))
+        if "heat_H" in r:                                                    # 12-17 P4Hs
+            print("== 열 H: 평균 %.4f 중앙 %.4f (성공 에피소드 평균 %.4f)" % (np.nanmean(r["heat_H"]), np.nanmedian(r["heat_H"]),
+                  np.nanmean(np.where(np.asarray(r["success"]) > 0.5, r["heat_H"], np.nan)) if "success" in r else float("nan")))
+        if "t4_press" in r:                                                  # 12-18 P4Hc: 누를 때만 꽉 쥐나
+            tp, tr_, dt = r["t4_press"], r["t4_rest"], r["dt4"]
+            print("== 4지 타이밍: 누르는 중 Σ|τ| 평균 %.3f N·m | 나머지 %.3f N·m | 비율 (누름/나머지) %.2f | 물리 step 당 Σ|Δτ| %.4f N·m (성공 에피소드 누름 %.3f / 나머지 %.3f)"
+                  % (np.nanmean(tp), np.nanmean(tr_), np.nanmean(tp) / max(np.nanmean(tr_), 1e-9), np.nanmean(dt),
+                     np.nanmean(tp[r["success"] > 0.5]) if (r["success"] > 0.5).any() else float("nan"), np.nanmean(tr_[r["success"] > 0.5]) if (r["success"] > 0.5).any() else float("nan")))
         if "tau_j" in r:                                                     # 2026-12-08 P4: 손가락별 (엄지..소지) 토크 합·평균 전류 — 안 쓰는 손가락 확인
             tj, cj = r["tau_j"].reshape(N, 5, 4), r["cur_j_ma"].reshape(N, 5, 4)
             print("== 손가락별 (엄지/검지/중지/약지/소지) 토크 합 %s N·m·s | 관절 평균 전류 %s mA | 4지 (검지~소지) 토크 합 %.2f N·m·s, 전류 합 %.0f mA"

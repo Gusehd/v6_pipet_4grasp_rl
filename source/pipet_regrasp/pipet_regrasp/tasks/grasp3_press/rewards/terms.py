@@ -56,6 +56,16 @@ def heat(env, rc, s):
     return -rc.heat_lambda * env.heat_acc
 
 
+@term("peak4", "w_peak4")
+def peak4(env, rc, s):
+    """12-18 P4Ht2 (사용자: 총량은 제곱 벌점, 그리고 맥스가 튀지 않게): 4지 관절 |τ|/τ_ref (정책 step 평균) 의 에피소드 최대가
+    새로 올라간 step 에 증가분만큼 벌점. 합 = − w x 에피소드 최대. 피크를 만든 그 step 에 신호가 간다 (끝에 한 번 주는 것보다 신용 할당이 쉬움)."""
+    m = env.t4abs_acc.max(-1).values
+    inc = (m - env.peak4_M).clamp(min=0.0)
+    env.peak4_M = torch.max(env.peak4_M, m)
+    return -rc.w_peak4 * inc
+
+
 @term("torque3", "torque3_lambda")
 def torque3(env, rc, s):
     return -rc.torque3_lambda * env.heat3_acc
@@ -272,6 +282,22 @@ def hold_speed(env, rc, s):
 @term("success")
 def success(env, rc, s):
     return rc.succ_reward * s.done_ok
+
+
+@term("eff_bonus", "w_eff_bonus")
+def eff_bonus(env, rc, s):
+    """12-17 P4Hs (사용자 승인): 성공했을 때만 B x clamp(1 - H/H_rule, -1, 1) (규칙보다 덜 쓰면 +, 더 쓰면 -). 매 step 열 벌점은 '성공 확률을 조금 팔고 전류를 확실히 줄이기' 를 이득으로 만든다
+    (P4H_r 7350 -> 7650: 성공 93.9 -> 80.7 %, 4지 토크 6.80 -> 4.97). 실패하면 아낀 전류의 가치가 0 이라 그 거래가 손해가 된다."""
+    # 하한 -1 (0 이 아님): 출발점 (7350 H 0.31 > 규칙 0.27) 에서 max(0, .) 이면 기울기가 0 이라 방향을 모른다. 성공했을 때만이라 실패보다는 늘 낫다
+    return rc.w_eff_bonus * (1.0 - env.heat_H() / rc.heat_H_rule).clamp(min=-1.0) * s.done_ok
+
+
+@term("unpressed", "w_unpressed")
+def unpressed(env, rc, s):
+    """12-16 P4Hh: 끝까지 돌았는데 (click_done) 버튼을 기준 깊이 (pressed_m) 만큼 못 누른 에피소드 벌점.
+    P4H_rr0z/rr0s 가 '덜 누르면 밀림 벌점도 작다' 로 빠짐 (10 mm 도달 95.7 -> 13 %, 실패로 안 끝나서 벌점 0)."""
+    miss = env.click_done & ~env.success & (env.btn_max < env.click_cfg["pressed_m"])
+    return -rc.w_unpressed * miss.float()
 
 
 @term("fast", "w_fast")

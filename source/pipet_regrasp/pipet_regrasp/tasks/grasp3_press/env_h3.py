@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import os
+
 import torch
 
 from .env import Grasp3PressEnv
@@ -98,6 +100,9 @@ class Grasp3PressH3Env(Grasp3PressEnv):
     def _restore(self, ids):
         n, S = len(ids), self.snap
         j = torch.randint(0, self.n_snap, (n,), device=self.device)
+        so = getattr(self, "snap_override", None)                        # 12-18 엄지 전수 탐색 (scripts/rsl_rl/thumb_sweep_1218.py): 시작 상태 표의 줄을 env 마다 고정. 기본 None = 무작위
+        if so is not None:
+            j = so[ids]
         self.snap_id[ids] = j
         org = self.scene.env_origins[ids]
         rp = S["root_pose"][j].clone()
@@ -115,6 +120,12 @@ class Grasp3PressH3Env(Grasp3PressEnv):
         self.pip.write_joint_velocity_to_sim_index(velocity=S["pip_joint_vel"][j], env_ids=ids)
         for k in SNAP_BUF:
             getattr(self, k)[ids] = S[k][j]
+        # 12-18 버그 수정: 엄지 규칙 기준 (env.py _thumb_base, P4H_rr 계열) 은 '에피소드 첫 step (k <= k0)' 에 시작 쥐기 목표로 잡는데,
+        # 저장본 시작은 k = k_start (604) 라 그 조건이 참이 된 적이 없다 -> 자동 리셋 뒤에는 지난 에피소드 끝의 (다 누른) 엄지 기준으로 시작해
+        # 딸깍 시작 때 버튼이 이미 ~9 mm (성공 불가). 평가는 env 마다 첫 에피소드뿐이라 안 보였다 (학습 중 성공 ~3 % vs 별도 평가 ~90 %).
+        # OLD_THUMB_BASE=1 이면 예전대로
+        if hasattr(self, "_thumb_base") and os.environ.get("OLD_THUMB_BASE", "0") != "1":
+            self._thumb_base[ids] = self.hand_target[ids, :4]
         if getattr(self, "tact_cons", False):                            # 저장본의 촉각 EMA·이력은 net 모델 값 -> 0 에서 시작
             self.tact_ema[ids] = 0.0
             self.hist[ids, :, 40:40 + self.n_tact] = 0.0

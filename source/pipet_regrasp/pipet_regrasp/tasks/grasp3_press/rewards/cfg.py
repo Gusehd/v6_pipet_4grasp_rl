@@ -21,7 +21,16 @@ class RewardsCfg:
 
     # ---------- 전력 ----------
     heat_lambda: float = 0.0        # 매 step − λ x mean_j (τ_j / τ_ref)²   (τ_ref = env_cfg tau_ref_nm)
-    heat_fingers: str = "all"       # 위 평균에 넣는 관절: "all" = 손 20 관절 / "three" = 중지·약지·소지 12 관절
+    heat_fingers: str = "all"       # 위 평균에 넣는 관절: "all" = 손 20 관절 / "three" = 중지·약지·소지 12 관절 / "four" = 검지~소지 16 관절
+    heat_rest_only: bool = False    # 12-18 P4Htr: True 면 heat 벌점을 누르기 (딸깍) 구간 밖에서만 (누를 때는 마음껏 쥐게)
+    w_peak4: float = 0.0            # 12-18 P4Ht2: 4지 에피소드 최대 |τ|/τ_ref (정책 step 평균) 가 새로 커진 만큼 − w x 증가분. 에피소드 합 = − w x 에피소드 최대 (terms.peak4)
+    w_unpressed: float = 0.0       # 끝까지 돌았는데 기준 깊이만큼 못 누른 에피소드 벌점 (terms.unpressed, 12-16)
+    w_eff_bonus: float = 0.0       # 12-17 P4Hs: 성공으로 끝난 step 에 + B x max(0, 1 - H / heat_H_rule) (terms.eff_bonus). 실패면 0 -> 전류를 아끼려 성공을 팔 수 없음
+    heat_H_rule: float = 1.0        # 규칙 모션의 H (같은 sim 에서 잰 값, scripts/rsl_rl/eval_policy.py 'heat_H')
+    heat_p: float = 1.0             # H 의 관절 p-노름 지수 (env.heat_H)
+    slip_ref_mm: float | None = None   # click_slip 벌점 정규화 기준 (12-17 P4Hr). None = 성공 판정 max_slip_mm
+    slip_ref_deg: float | None = None
+    heat_thumb_w: float = 1.0       # heat 가중 평균에서 엄지 4 관절 (0-3) 가중치 (12-16 P4Hh: 엄지는 누르기에 힘이 필요해 덜 건다). 1.0 = 예전과 같음
     spread_mu: float = 0.0          # 매 step − μ x Var_f( Σ_j∈f (τ_j / τ_ref)² ): 손가락 간 토크 분산
     spread_fingers: str = "all"     # 위 분산을 낼 손가락: "all" = 5 손가락 / "three" = 중지·약지·소지 (H1b, 2026-11-27 사용자: 약지를 안 쓰고 중지가 다 문다)
     torque3_lambda: float = 0.0     # 매 step − λ x mean_j∈3지 (τ_j / τ_ref)²: 중지·약지·소지 12 관절 토크 제곱 벌점 (H3T, 2026-12-03 사용자: 이름은 발열이 아니라 토크, 제곱 유지). env.heat3_acc 를 쓴다
