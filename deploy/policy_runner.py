@@ -83,6 +83,7 @@ class PolicyRunner:
         self.relax_done = False
         self.push_off, self.push_last, self.push_cnt = np.zeros(20), np.zeros(20), 0
         self.p3_need, self.p3_off = True, np.zeros(20)                  # P4H_c: 첫 step 3지 넘겨 밀기 (env start_push3_deg)
+        self.__dict__.pop("thumb_base", None)                            # 12-18: 엄지 규칙 기준은 시행마다 새로 (sim env_h3 리셋 버그와 같은 꼴 방지: 한 프로세스에서 여러 번 돌릴 때)
         self.prev_warp = 0.0
         self.warped = 0                                                  # 빨리 감기로 넘긴 정책 step 수
         self.hist = None

@@ -950,3 +950,42 @@ class P4Ht0Rewards(RewardsCfg):
     slip_ref_deg: float | None = 5.0
     w_face_hold: float = 0.0
     face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4HtpRewards(RewardsCfg):
+    """P4H_tp (2026-12-18 14:20, 주말 계획 2): P4Htr 에서 하나만 바꿈 - 누르기 (딸깍) 구간의 밀림 벌점을 다시 켬 (P4Hs0 값 w 0.5, 기준 5 mm·5°).
+    근거: P4Htr 7400·7450 에서 누르는 구간 전류 벌점을 꺼도 누름/나머지 4지 토크 비율 1.47 그대로 -> 누를 때 꽉 쥐지 않는 이유는 전류 벌점이 아니라
+    누를 때 버틸 이유 (밀림 벌점) 가 없어서라고 봄 (추측). 7350 (밀림 벌점 있음) 의 비율은 1.89.
+    예측: 누름/나머지 비율 >= 1.9, 나머지 구간 4지 토크 < 0.69 (P4Htr), 누르는 동안 밀림 중앙 < 5 mm, 성공 약 95 % 유지.
+    (사용자 연구 아이디어 '힘 줄 타이밍을 아는데 왜 늘 꽉?' 의 첫 확인: 누를 때 요구 + 나머지 전류 비용)"""
+    name: str = "P4Htp"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_rest_only: bool = True
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.5
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005

@@ -9,7 +9,7 @@ from isaaclab.utils.configclass import configclass
 
 from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
 
-from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4HhRewards, P4HrRewards, P4HsRewards, P4Hs6Rewards, P4Hs0Rewards, P4HtRewards, P4Ht2Rewards, P4HtnRewards, P4HtrRewards, P4Ht0Rewards, P4RRewards, PTRewards
+from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4HhRewards, P4HrRewards, P4HsRewards, P4Hs6Rewards, P4Hs0Rewards, P4HtRewards, P4Ht2Rewards, P4HtnRewards, P4HtrRewards, P4HtpRewards, P4Ht0Rewards, P4RRewards, PTRewards
 from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
 
 _DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
@@ -1139,3 +1139,18 @@ class Grasp4PressP4HtrEnvCfg(Grasp4PressP4Ht2EnvCfg):
 class Grasp4PressP4Ht0EnvCfg(Grasp4PressP4Ht2EnvCfg):
     """P4H_t0 (2026-12-18, 대조군): P4Ht2 에서 전류 벌점 둘 다 끔."""
     rewards: RewardsCfg = P4Ht0Rewards()
+
+
+@configclass
+class Grasp4PressP4HtpEnvCfg(Grasp4PressP4HtrEnvCfg):
+    """P4H_tp (2026-12-18 14:20, 주말 계획 2): P4Htr + 누르기 구간 밀림 벌점 (rewards/hold3.py P4HtpRewards). 판정은 P4Ht2 그대로."""
+    rewards: RewardsCfg = P4HtpRewards()
+
+
+@configclass
+class Grasp4PressP4Ht3cEnvCfg(Grasp4PressP4Ht2EnvCfg):
+    """P4H_t3c (2026-12-18 14:20, 주말 계획 3, 실기 대비): P4Ht2 에서 하나만 바꿈 - 성공 판정의 3지 (중지·약지·소지) 접촉 수 하한 2 -> 3.
+    근거: P4Ht2f 7600 (teacher·student) 영상에서 중지·소지 둘로만 쥐고 약지·검지 0 N. 실기에서 피펫이 손 안에서 돌 위험 (실패 영상 14° 회전).
+    출발점 (P4Ht2f 7600, 1024 평가) 의 누르는 동안 최소 접촉 수: 3 개 7 %, 2 개 92 % -> 이 판정으로는 출발 성공 약 7 %.
+    예측: 약지 접촉이 생김, 4지 전류 약간 증가, 누르는 동안 회전 감소, 성공은 7 % 에서 시작해 회복 (회복 못 하면 판정이 너무 세다는 뜻)."""
+    succ_min_three_contacts: int | None = 3
