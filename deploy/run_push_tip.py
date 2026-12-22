@@ -5,9 +5,9 @@ CES_2027/motion_sequence_vision.py 의 손·팔·센서 기록을 그대로 가�
 
     python deploy/run_push_tip.py --dry-run            # 하드웨어 없이 순서·화면만
     python deploy/run_push_tip.py --empty              # 빈손: 팔은 안 움직이고 손만 rdy_push_tip -> 6 초 루프 (첫 안전 확인)
-    python deploy/run_push_tip.py                      # 피펫 집기 -> 팁 버리기 자리 -> 정책 6 초 -> 내려놓기
+    python deploy/run_push_tip.py                      # (기본 = 전체 순서) 집기 -> 팁 끼우기·흡입·분주 -> 팁 버리기 자리 -> 정책 6 초 -> 내려놓기
     python deploy/run_push_tip.py --rule               # 같은 순서, 4지는 규칙 rdy_push_tip 그대로 (비교 기준)
-    python deploy/run_push_tip.py --full [--rule]      # CES 전체 순서 (팁 끼우기·흡입·분주를 거침) - 시연과 같은 시작 상태. 본 시험은 이것
+    python deploy/run_push_tip.py --short              # 팁 끼우기·흡입·분주를 건너뛰는 축약 순서 (디버그용)
     옵션: --runs N (집기부터 N 회), --yes (확인 안 묻기), --ces-dir, --bundle, --log
 
 순서 (한 회)
@@ -21,7 +21,7 @@ CES_2027/motion_sequence_vision.py 의 손·팔·센서 기록을 그대로 가�
     7. 규칙: 팔 move_remove_tip -> lifting -> 내려놓기 (st_return_lift, st_place)
 
 팔은 루프 동안 remove_tip_down 에 멈춰 있다 (sim P4G 도 팔이 고정된 채 외력만 받는다).
-기록 (deploy/logs/push_tip_<시각>/): sensor/ (CES SensorLogger 50 Hz, events.csv 에 태그도), loop_NN.csv (20 Hz 관측·목표), tags.csv, runs.csv
+기록 (deploy/logs/push_tip_<시각>/): sensor/ (CES SensorLogger 50 Hz, events.csv 에 태그도), loop_NN.csv (20 Hz 관측·목표), tags.csv, runs.csv, place.csv (거치대 내려놓기)
 """
 import argparse
 import csv
@@ -309,7 +309,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="하드웨어 없이 (흉내 손·팔)")
     ap.add_argument("--empty", action="store_true", help="빈손: 팔은 움직이지 않고 손만 rdy_push_tip -> 6 초 루프")
     ap.add_argument("--rule", action="store_true", help="4지를 정책 대신 규칙 rdy_push_tip 그대로 (비교 기준)")
-    ap.add_argument("--full", action="store_true", help="CES 전체 순서: 손목 돌리기·팁 끼우기·흡입·분주를 거쳐 팁 버리기 (시연과 같은 시작 상태)")
+    ap.add_argument("--full", action="store_true", default=True, help="(기본) CES 전체 순서: 손목 돌리기·팁 끼우기·흡입·분주를 거쳐 팁 버리기 (시연과 같은 시작 상태)")
+    ap.add_argument("--short", dest="full", action="store_false", help="팁 끼우기·흡입·분주를 건너뛰는 축약 순서 (예전 기본, 디버그용)")
     ap.add_argument("--tip-start", type=int, default=0, help="--full: 첫 회의 팁 랙 칸 번호 (CES tip_offset, 0 = 1줄 1번째). 회마다 다음 칸")
     ap.add_argument("--tip-check", action="store_true", help="--full: 팁 끼움을 압력센서로 판정하고 실패면 다시 끼운다 (CES 와 같음). 기본은 한 번 끼우고 넘어감")
     ap.add_argument("--teach-thumb", action="store_true", help="6 초 루프 대신 엄지 push_tip 자세를 키로 고치고 눌러 본다 (4지 = 정책 2 초 뒤 고정, --rule 이면 규칙). deploy/real2sim/ 에 저장")
@@ -322,8 +323,8 @@ def main():
     ap.add_argument("--current-sign", type=float, default=1.0, help="실기 전류 + 가 관절각 + 방향이면 1 (run_policy_core.py 기본)")
     ap.add_argument("--max-step-deg", type=float, default=MAX_STEP_DEG)
     a = ap.parse_args()
-    if a.full and a.empty:
-        sys.exit("--full 과 --empty 는 같이 못 쓴다")
+    if a.empty:
+        a.full = False                                                    # 빈손은 팔을 안 움직이므로 전체 순서가 없다
 
     sys.path.insert(0, a.ces_dir)
     import motion_sequence_vision as ms                                   # noqa: E402
@@ -372,6 +373,9 @@ def main():
     runs_f = open(os.path.join(out, "runs.csv"), "w", newline="")
     runs_w = csv.writer(runs_f)
     runs_w.writerow(["run", "mode", "empty", "grip_memo", "thumb_j2_deg", "button_ok", "stop_reason", "n_tags", "tags", "summary"])
+    place_f = open(os.path.join(out, "place.csv"), "w", newline="")   # 내려놓기 (st_place) 결과, 회마다
+    place_w = csv.writer(place_f)
+    place_w.writerow(["run", "mode", "placed"])
     try:
         arm.enable(speed=ms.ARM_SPEED)
         for n in range(1, a.runs + 1):
@@ -460,12 +464,16 @@ def main():
                 arm.movel("move_remove_tip", vel=100)
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
+                placed = "" if a.dry_run else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
+                place_w.writerow([n, mode, placed])
+                place_f.flush()
             if n < a.runs and not ask("다음 회를 할까요?"):
                 break
     except KeyboardInterrupt:
         print("\n중단 (Ctrl+C) - 손은 지금 목표를 붙잡고 있다")
     finally:
         runs_f.close()
+        place_f.close()
         tagger.f.close()
         if logger:
             logger.stop()
