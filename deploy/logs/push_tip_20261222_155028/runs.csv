@@ -1,0 +1,4 @@
+run,mode,bundle,empty,grip_memo,thumb_j2_deg,button_ok,stop_reason,n_tags,tags,summary
+1,idxrule_policy_full,P4H_t3cs27999_S600s2_tact0,0,자루짐,61.8,1,누르기 중 손 과부하 0x0001 (t = 6.0 s),0,,잘눌러서 잘뻄
+2,idxrule_policy_full,P4H_t3cs27999_S600s2_tact0,0,잘쥠,60.8,1,,0,,잘누름
+3,idxrule_policy_full,P4H_t3cs27999_S600s2_tact0,0,잘쥠,61.3,1,,0,,잘누름
