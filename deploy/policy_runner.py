@@ -155,6 +155,8 @@ class PolicyRunner:
             a[:8] = 0.0
         if self.b["policy_fingers"] == "four":                           # P4: 엄지 = 기준 동작 (실기는 규칙 push_tip 이 덮어씀)
             a[:4] = 0.0
+        if getattr(self, "index_rule", False):                          # 12-22 --index-rule: 검지 4 관절 행동 0 = 검지 목표가 시작 자세 (rdy_push_tip) 그대로 (env INDEX_RULE=1 과 같은 자리, 직전 행동 관측도 0)
+            a[4:8] = 0.0
         k = self.k
         raw = a.copy()
         if k > self.k0 and float(self.b["action_ema"]) < 1.0:            # 첫 step 은 그대로, 그 뒤는 저역 통과

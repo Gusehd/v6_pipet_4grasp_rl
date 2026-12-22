@@ -308,6 +308,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="하드웨어 없이 (흉내 손·팔)")
     ap.add_argument("--empty", action="store_true", help="빈손: 팔은 움직이지 않고 손만 rdy_push_tip -> 6 초 루프")
+    ap.add_argument("--index-rule", action="store_true", help="12-22: 정책 묶음에서 검지 4 관절은 정책 행동을 무시하고 시작 자세 (rdy_push_tip) 그대로 (실기 검지 밀기 대책, sim INDEX_RULE=1 과 같음)")
     ap.add_argument("--rule", action="store_true", help="4지를 정책 대신 규칙 rdy_push_tip 그대로 (비교 기준)")
     ap.add_argument("--full", action="store_true", default=True, help="(기본) CES 전체 순서: 손목 돌리기·팁 끼우기·흡입·분주를 거쳐 팁 버리기 (시연과 같은 시작 상태)")
     ap.add_argument("--short", dest="full", action="store_false", help="팁 끼우기·흡입·분주를 건너뛰는 축약 순서 (예전 기본, 디버그용)")
@@ -342,9 +343,13 @@ def main():
             start = list(tp["up_thumb_deg"]) + list(rdy[4:])
             print(f"[thumb] 분주 뒤 엄지를 {tp['up_thumb_deg']} 로 들고 그대로 팁 버리기 자리까지 (정책 관측의 엄지는 sim 값)")
     thumb_up = start[:4] != list(rdy[:4])
-    mode = ("teach_" if a.teach_thumb else "") + ("rule" if a.rule else "policy") + ("_full" if a.full else "") + ("_thumbfix" if a.thumb_pose else "")
+    bname = "rule" if a.rule else os.path.basename(os.path.normpath(a.bundle))   # 12-22: runs.csv · place.csv 에 묶음 이름 (전에는 안 남아 동작 패턴으로 추정했다)
+    mode = ("idxrule_" if (a.index_rule and not a.rule) else "") + ("teach_" if a.teach_thumb else "") + ("rule" if a.rule else "policy") + ("_full" if a.full else "") + ("_thumbfix" if a.thumb_pose else "")
 
     runner = None if a.rule else PolicyRunner(a.bundle)
+    if runner is not None and a.index_rule:
+        runner.index_rule = True
+        print("[index-rule] 검지 4 관절 = 규칙 (rdy_push_tip) 고정, 정책 검지 행동 무시")
     if runner is not None:
         diff = np.abs(runner.rad_to_deg(runner.b["snap_hand_target"]) - np.asarray(rdy)).max()
         if diff > 0.5:
@@ -353,6 +358,8 @@ def main():
 
     out = os.path.join(a.log, time.strftime("push_tip_%Y%m%d_%H%M%S"))
     os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "args.txt"), "w") as f:                 # 12-22: 실행 명령 그대로 (묶음·옵션 확인용)
+        f.write(" ".join(sys.argv) + "\n")
     print(f"[log] {out}/  (모드 {mode}{', 빈손' if a.empty else ''}{', dry-run' if a.dry_run else ''})")
     ask = (lambda q: True) if (a.yes or a.dry_run) else ms.confirm
 
@@ -372,10 +379,10 @@ def main():
     tagger = Tagger(ms, os.path.join(out, "tags.csv"))
     runs_f = open(os.path.join(out, "runs.csv"), "w", newline="")
     runs_w = csv.writer(runs_f)
-    runs_w.writerow(["run", "mode", "empty", "grip_memo", "thumb_j2_deg", "button_ok", "stop_reason", "n_tags", "tags", "summary"])
+    runs_w.writerow(["run", "mode", "bundle", "empty", "grip_memo", "thumb_j2_deg", "button_ok", "stop_reason", "n_tags", "tags", "summary"])
     place_f = open(os.path.join(out, "place.csv"), "w", newline="")   # 내려놓기 (st_place) 결과, 회마다
     place_w = csv.writer(place_f)
-    place_w.writerow(["run", "mode", "placed"])
+    place_w.writerow(["run", "mode", "bundle", "placed"])
     try:
         arm.enable(speed=ms.ARM_SPEED)
         for n in range(1, a.runs + 1):
@@ -438,7 +445,7 @@ def main():
             grip = "" if a.dry_run else input("\n쥔 상태 메모 (예: 손바닥에 붙음 / 손끝에 걸림 / 기울어짐, 엔터로 건너뜀): ").strip()
             if a.teach_thumb:                                             # 루프 대신 엄지 고치기 -> 내려놓기
                 goal, saved = teach_thumb(io, rdy, push, out if a.dry_run else os.path.join(HERE, "real2sim"), runner, a.max_step_deg, start)
-                runs_w.writerow([n, mode, int(a.empty), grip, "", "", "", 0, "", f"saved {saved}" if saved else "저장 안 함"])
+                runs_w.writerow([n, mode, bname, int(a.empty), grip, "", "", "", 0, "", f"saved {saved}" if saved else "저장 안 함"])
                 runs_f.flush()
             else:
                 if not ask(f"6 초 루프 시작할까요? ({'정책 20 관절 (엄지 포함)' if runner is not None and runner.b.get('policy_fingers') == 'all' else ('정책' if runner is not None else '규칙') + ' 4지 + 규칙 엄지'})"):
@@ -455,7 +462,7 @@ def main():
                 print(f"[button] 엄지 J2 {j2:.1f}° -> {'끝까지 눌림' if ok else '덜 눌림'} (기준 {ms.EJECT_J2_OK_DEG:g}°)")
                 goal = thumb_back(io, goal, start)
                 summary = "" if a.dry_run else input("한 줄 요약 (엔터로 건너뜀): ").strip()
-                runs_w.writerow([n, mode, int(a.empty), grip, f"{j2:.1f}", int(ok), why or "", len(tags), "; ".join(f"{t[0]:.1f}s {t[3]}" for t in tags), summary])
+                runs_w.writerow([n, mode, bname, int(a.empty), grip, f"{j2:.1f}", int(ok), why or "", len(tags), "; ".join(f"{t[0]:.1f}s {t[3]}" for t in tags), summary])
                 runs_f.flush()
             # 7. 규칙: 올라가 내려놓기
             if a.empty:
@@ -465,7 +472,7 @@ def main():
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
                 placed = "" if a.dry_run else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
-                place_w.writerow([n, mode, placed])
+                place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
             if n < a.runs and not ask("다음 회를 할까요?"):
                 break
