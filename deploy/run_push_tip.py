@@ -385,7 +385,7 @@ def main():
     ap.add_argument("--max-step-deg", type=float, default=MAX_STEP_DEG)
     ap.add_argument("--regrasp-only", action="store_true", help="12-23: 처음 (home) 부터 재파지 정책 끝까지만. 끝나면 손으로 피펫을 잡고 엔터 -> 손을 편다 (거치대에서 피펫을 빼 두면 빈손 시험)")
     ap.add_argument("--eject-ces", action="store_true", help="12-23: 팁 버리기를 6 초 루프 대신 CES 규칙 (st_remove_tip) 그대로")
-    ap.add_argument("--minutes", type=float, default=0.0, help="12-23: 이 시간 [분] 동안 묻지 않고 계속 돈다 (메모·확인 없음). 시간이 지나면 그 회를 마치고 끝. 멈추기 = Ctrl+C")
+    ap.add_argument("--minutes", type=float, default=0.0, help="12-23: 이 시간 [분] 동안 계속 돈다 (메모·확인 없음, 매 회 거치대만 묻는다: 엔터 = 잘 놓음). 시간이 지나면 그 회를 마치고 끝. 멈추기 = Ctrl+C")
     ap.add_argument("--rg-max-step-deg", type=float, default=20.0, help="재파지 정책 손 목표의 한 step 변화 제한 (sim 최대 17.3°, 넘으면 이상한 값)")
     a = ap.parse_args()
     if a.empty:
@@ -398,6 +398,13 @@ def main():
     if a.minutes > 0:
         a.yes, a.runs = True, 10 ** 6
     auto = a.minutes > 0 or a.dry_run                                     # 묻지 않는다 (메모도)
+
+    def ask_placed(n):                                                    # 거치대 결과. 연속 (--minutes) 에서도 이것만 묻는다: 엔터 = 잘 놓음 (12-23)
+        if a.dry_run:
+            return ""
+        if a.minutes > 0:
+            return input(f"[{n} 회] 피펫을 거치대에 잘 놨나요? (엔터 = o, 아니면 x 이유): ").strip() or "o"
+        return input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
 
     sys.path.insert(0, a.ces_dir)
     import motion_sequence_vision as ms                                   # noqa: E402
@@ -559,7 +566,7 @@ def main():
                 runs_f.flush()
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
-                placed = "" if auto else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
+                placed = ask_placed(n)
                 place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
                 if n < a.runs and not ask("다음 회를 할까요?"):
@@ -599,7 +606,7 @@ def main():
                 arm.movel("move_remove_tip", vel=100)
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
-                placed = "" if auto else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
+                placed = ask_placed(n)
                 place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
             if n < a.runs and not ask("다음 회를 할까요?"):

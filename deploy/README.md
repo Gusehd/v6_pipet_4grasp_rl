@@ -13,8 +13,8 @@ RGSd (관측 지연 0-2 step 까지 학습), sim 연결 성공 (1024 회): 지�
 | 1-2 피펫, 정책까지만 (끝에 손으로 잡고 엔터 -> 손을 편다) | `python deploy/run_push_tip.py --regrasp-only --runs 3 --regrasp-bundle $R` | 3 |
 | 1-3 재파지 정책 + 나머지 규칙 | `python deploy/run_push_tip.py --eject-ces --tip-check --runs 3 --tip-start 0 --regrasp-bundle $R` | 3 |
 | 2-1 정책 2 개 + 규칙 | `python deploy/run_push_tip.py --tip-check --runs 3 --tip-start 3 --regrasp-bundle $R --bundle deploy/bundles/P4H_t3cs27999_S600s2_tact0 --index-rule` | 3 |
-| 2-2 규칙만 연속 | `python deploy/run_push_tip.py --eject-ces --tip-check --minutes 20 --tip-start 0` | 20 분 |
-| 2-3 정책 2 개 연속 | 2-1 명령에서 `--runs 3 --tip-start 3` 대신 `--minutes 20 --tip-start 0` | 20 분 |
+| 2-2 정책 2 개 연속 (12-23 순서 바꿈: 정책 먼저. 팁은 1 번만 꽂음 = `--tip-check` 뺌) | `python deploy/run_push_tip.py --minutes 20 --tip-start 0 --regrasp-bundle $R --bundle deploy/bundles/P4H_t3cs27999_S600s2_tact0 --index-rule` | 20 분 |
+| 2-3 규칙만 연속 | `python deploy/run_push_tip.py --eject-ces --minutes 20 --tip-start 0` | 20 분 |
 
 - 앞 단계가 되어야 다음으로. 재파지 중에는 피펫 아래를 받친다. 로봇은 놓침을 모른다 -> 연속 실행은 사람이 보고 Ctrl+C (이유를 `stop_note.txt` 에 남김)
 - 2-2 와 2-3 은 랙을 채우고, 시작 모터 온도를 1 °C 안으로 맞춘다
