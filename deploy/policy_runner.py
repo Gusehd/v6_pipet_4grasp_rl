@@ -37,6 +37,7 @@ class PolicyRunner:
         self.tact_thr_n = a("tactile_thr_n")
         self.k0, self.n_policy, self.n_act = int(b["k0"]), int(b["n_policy"]), int(b["n_act"])
         self.relax_k0 = int(b["relax_k0"])
+        self.index_rule = bool(b.get("index_rule", False))               # 12-22: 묶음이 검지 고정으로 학습됐으면 켬 (실행기 --index-rule 로도 켬)
         # 2026-11-24 (task R11 / R12): 촉각 개수 (13 = 예전, 18 = 실기 채널 순서 그대로), 빨리 감기 (행동 21 번째). 예전 묶음에는 없는 값 -> 기본 0
         self.n_tact = len(b["tactile_thr_n"])
         self.warp_max = int(b.get("warp_max", 0))
@@ -158,6 +159,9 @@ class PolicyRunner:
         if getattr(self, "index_rule", False):                          # 12-22 --index-rule: 검지 4 관절 행동 0 = 검지 목표가 시작 자세 (rdy_push_tip) 그대로 (env INDEX_RULE=1 과 같은 자리, 직전 행동 관측도 0)
             a[4:8] = 0.0
         k = self.k
+        self.act_raw = a.copy()                                          # win 을 곱하기 전 (sim 대조용)
+        if self.b.get("win") is not None:                                # 12-23 RG 재파지: 행동 x win (정책 끝에서 0 -> 넘길 때 손 목표 = 규칙 grasp4). env_rg._pre_physics_step 과 같다
+            a = a * float(self.b["win"][min(k + 1, len(self.b["win"]) - 1)])
         raw = a.copy()
         if k > self.k0 and float(self.b["action_ema"]) < 1.0:            # 첫 step 은 그대로, 그 뒤는 저역 통과
             a = float(self.b["action_ema"]) * a + (1.0 - float(self.b["action_ema"])) * self.act_used

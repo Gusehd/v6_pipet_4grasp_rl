@@ -223,6 +223,65 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
     return goal, q, stop_reason
 
 
+def regrasp_window(io, runner, tagger, log_path, grasp2_deg, max_step_deg):
+    """재파지 정책 (RG, 12-23). CES st_regrasp 를 대신한다. grasp2 자세로 피펫을 들고 팔이 멈춘 상태에서:
+    규칙 index_out·index_out2 (2.4 초, 행동 0 - 정책이 볼 이력 1.5 초를 채운다) -> 정책 5 초 -> 끝 목표 = 규칙 grasp4. 돌려주는 값: (멈춘 이유 또는 None, 넘길 때 관절각)."""
+    ks, ke = int(runner.b["k_snap"]), int(runner.b["k_pol"])
+    k0 = ks - int(round(2.4 / DT))
+    diff = float(np.abs(runner.rad_to_deg(runner.ref[k0]) - np.asarray(grasp2_deg, dtype=np.float64)).max())
+    if diff > 1.0:
+        raise RuntimeError(f"CES grasp2 가 묶음의 규칙과 {diff:.1f}° 다르다 - 묶음을 다시 만들어야 한다")
+    runner.start_from(hand_target=runner.ref[k0], k=k0, ref_delta=np.zeros(20), push_off=np.zeros(20))
+    goal = runner.rad_to_deg(runner.ref[k0]).copy()
+    if isinstance(io, FakeHand):
+        io.q = goal.copy()
+    f = open(log_path, "w", newline="")
+    w = csv.writer(f)
+    w.writerow(["t", "wall", "phase"] + [f"q_deg_{i}" for i in range(20)] + [f"cur_ma_{i}" for i in range(20)] + [f"hpa_{n}" for n in PRESSURE_NAMES]
+               + [f"goal_deg_{i}" for i in range(20)] + [f"goal_ma_{i}" for i in range(20)] + [f"action_{i}" for i in range(20)])
+    print("\n[재파지] 규칙으로 고리 떼기 2.4 초 -> 정책 5 초", flush=True)
+    print(KEY_HELP, flush=True)
+    tagger.phase = "고리 떼기"
+    tagger.ms.mark_step("regrasp:index_out")
+    why, slow, clipped, q, t0 = None, 0, 0, goal.copy(), time.monotonic()
+    try:
+        for i in range(ke - k0):
+            tick = time.monotonic()
+            if k0 + i == ks:
+                print("[재파지] 정책 시작", flush=True)
+                tagger.phase = "재파지"
+                tagger.ms.mark_step("regrasp:policy")
+            r = io.read()
+            q = np.asarray(r["q_deg"], dtype=np.float64)
+            if not np.all(np.isfinite(q)):
+                raise RuntimeError("관절각을 읽지 못했다")
+            tgt, ma = runner.step(runner.deg_to_rad(q), runner.deg_to_rad(r["qd_deg_s"]), r["cur_ma"], r["pressure_hpa"], "hpa")
+            d = runner.rad_to_deg(tgt) - goal
+            clipped += int(np.abs(d).max() > max_step_deg)
+            goal = goal + np.clip(d, -max_step_deg, max_step_deg)
+            io.write(goal, ma)
+            w.writerow([f"{time.monotonic() - t0:.3f}", f"{time.time():.3f}", tagger.phase] + [round(float(v), 2) for v in q] + [round(float(v), 1) for v in r["cur_ma"]]
+                       + [round(float(v), 1) for v in r.get("pressure_raw_hpa", r["pressure_hpa"])]
+                       + [round(float(v), 2) for v in goal] + [round(float(v), 1) for v in ma] + [round(float(v), 4) for v in runner.prev_action])
+            spent = time.monotonic() - tick
+            slow = slow + 1 if spent > 2.0 * DT else 0
+            if slow >= 5:
+                raise RuntimeError(f"루프가 느리다 ({spent * 1e3:.0f} ms) - 멈춘다")
+            time.sleep(max(0.0, DT - spent))
+    except HandFault as e:
+        io.hold()
+        why = f"재파지 중 손 이상 0x{e.bits:04X} (t = {i * DT:.1f} s)"
+        print(f"[재파지] {why} - 전류를 내리고 붙잡고 있다")
+    except (KeyboardInterrupt, RuntimeError):
+        io.hold()
+        print("[재파지] 멈춤 - 지금 목표로 붙잡고 있다 (토크 유지)")
+        raise
+    finally:
+        f.close()
+    print(f"[재파지] 끝 (목표 변화 제한 {max_step_deg:g}° 에 걸린 step {clipped})")
+    return why, q
+
+
 def thumb_back(io, goal, rdy, ms_=500):
     """엄지만 rdy_push_tip 으로 되돌린다 (4지는 마지막 목표 그대로, 전류 300 mA). CES 의 hand.pose("rdy_push_tip", ms=500, cur=300) 에서 4지만 뺀 것."""
     start, rdy = goal.copy(), np.asarray(rdy, dtype=np.float64)
@@ -320,12 +379,25 @@ def main():
     ap.add_argument("--yes", action="store_true", help="확인을 묻지 않는다 (메모·요약은 묻는다)")
     ap.add_argument("--ces-dir", default=os.path.expanduser("~/project/pipet/CES_2027"))
     ap.add_argument("--bundle", default=os.path.join(HERE, "bundles", "P4G_a_S"))
+    ap.add_argument("--regrasp-bundle", default=None, help="12-23: 재파지 정책 묶음. 주면 CES st_regrasp (약 14 초) 대신 고리 떼기 규칙 2.4 초 + 정책 5 초")
     ap.add_argument("--log", default=os.path.join(HERE, "logs"))
     ap.add_argument("--current-sign", type=float, default=1.0, help="실기 전류 + 가 관절각 + 방향이면 1 (run_policy_core.py 기본)")
     ap.add_argument("--max-step-deg", type=float, default=MAX_STEP_DEG)
+    ap.add_argument("--regrasp-only", action="store_true", help="12-23: 처음 (home) 부터 재파지 정책 끝까지만. 끝나면 손으로 피펫을 잡고 엔터 -> 손을 편다 (거치대에서 피펫을 빼 두면 빈손 시험)")
+    ap.add_argument("--eject-ces", action="store_true", help="12-23: 팁 버리기를 6 초 루프 대신 CES 규칙 (st_remove_tip) 그대로")
+    ap.add_argument("--minutes", type=float, default=0.0, help="12-23: 이 시간 [분] 동안 묻지 않고 계속 돈다 (메모·확인 없음). 시간이 지나면 그 회를 마치고 끝. 멈추기 = Ctrl+C")
+    ap.add_argument("--rg-max-step-deg", type=float, default=20.0, help="재파지 정책 손 목표의 한 step 변화 제한 (sim 최대 17.3°, 넘으면 이상한 값)")
     a = ap.parse_args()
     if a.empty:
         a.full = False                                                    # 빈손은 팔을 안 움직이므로 전체 순서가 없다
+
+    if a.regrasp_only and not a.regrasp_bundle:
+        ap.error("--regrasp-only 는 --regrasp-bundle 과 같이 쓴다")
+    if a.regrasp_only and a.empty:
+        ap.error("--regrasp-only 의 빈손 시험은 --empty 대신 거치대에서 피펫을 빼 두고 돌린다")
+    if a.minutes > 0:
+        a.yes, a.runs = True, 10 ** 6
+    auto = a.minutes > 0 or a.dry_run                                     # 묻지 않는다 (메모도)
 
     sys.path.insert(0, a.ces_dir)
     import motion_sequence_vision as ms                                   # noqa: E402
@@ -346,6 +418,10 @@ def main():
     bname = "rule" if a.rule else os.path.basename(os.path.normpath(a.bundle))   # 12-22: runs.csv · place.csv 에 묶음 이름 (전에는 안 남아 동작 패턴으로 추정했다)
     mode = ("idxrule_" if (a.index_rule and not a.rule) else "") + ("teach_" if a.teach_thumb else "") + ("rule" if a.rule else "policy") + ("_full" if a.full else "") + ("_thumbfix" if a.thumb_pose else "")
 
+    use_press = not (a.regrasp_only or a.eject_ces)                       # 6 초 루프를 쓰는가
+    if not use_press:
+        a.rule = True
+        bname, mode = "-" if a.regrasp_only else "ces_rule", "regrasp_only" if a.regrasp_only else "ces_full"
     runner = None if a.rule else PolicyRunner(a.bundle)
     if runner is not None and a.index_rule:
         runner.index_rule = True
@@ -355,6 +431,14 @@ def main():
         if diff > 0.5:
             sys.exit(f"CES rdy_push_tip 이 학습 시작 자세와 {diff:.1f}° 다르다 - 묶음을 다시 만들어야 한다")
         print(f"[policy] 묶음 {a.bundle} ({runner.b['task']}), 시작 자세 = CES rdy_push_tip (차이 {diff:.2f}°)")
+
+    rg = None
+    if a.regrasp_bundle:
+        rg = PolicyRunner(a.regrasp_bundle)
+        if "k_pol" not in rg.b:
+            sys.exit(f"{a.regrasp_bundle} 는 재파지 묶음이 아니다 (k_pol 없음)")
+        mode += "_rg"
+        print(f"[재파지] 묶음 {a.regrasp_bundle} ({rg.b['task']}), 정책 {(rg.b['k_pol'] - rg.b['k_snap']) * DT:.1f} 초")
 
     out = os.path.join(a.log, time.strftime("push_tip_%Y%m%d_%H%M%S"))
     os.makedirs(out, exist_ok=True)
@@ -383,9 +467,16 @@ def main():
     place_f = open(os.path.join(out, "place.csv"), "w", newline="")   # 내려놓기 (st_place) 결과, 회마다
     place_w = csv.writer(place_f)
     place_w.writerow(["run", "mode", "bundle", "placed"])
+    rg_f = open(os.path.join(out, "regrasp.csv"), "w", newline="") if rg is not None else None   # 재파지 결과, 회마다
+    if rg_f:
+        csv.writer(rg_f).writerow(["run", "bundle", "stop_reason", "tags", "memo", "went_on"])
     try:
         arm.enable(speed=ms.ARM_SPEED)
+        t_begin = time.monotonic()
         for n in range(1, a.runs + 1):
+            if a.minutes > 0 and n > 1 and time.monotonic() - t_begin >= a.minutes * 60.0:
+                print(f"[시간] {a.minutes:g} 분이 지나 끝낸다 ({n - 1} 회)")
+                break
             ms.mark_cycle(n)
             print(f"\n===== {n}/{a.runs} 회 ({mode}{', 빈손' if a.empty else ''}) =====")
             # 1. 시작 자세 + 압력 영점
@@ -400,7 +491,32 @@ def main():
             if not a.empty:
                 ms.st_pick_approach(arm)
                 ms.st_grasp(arm, hand)
-                ms.st_regrasp(hand)
+                if rg is None:
+                    ms.st_regrasp(hand)
+                else:                                                     # 12-23: 재파지 정책
+                    if not ask("재파지 정책 시작할까요? (피펫 아래를 받칠 준비)"):
+                        break
+                    tagger.start(n, mode)
+                    try:
+                        why, _ = regrasp_window(io, rg, tagger, os.path.join(out, f"regrasp_{n:02d}.csv"), ms.HAND_POSES["grasp2"], a.rg_max_step_deg)
+                    finally:
+                        rtags = tagger.stop()
+                    memo = "" if auto else input("재파지 결과 메모 (예: 그대로 / 놓침 / 기울어짐, 엔터로 건너뜀): ").strip()
+                    if a.regrasp_only:                                    # 정책까지만: 사람이 피펫을 잡은 뒤 손을 편다
+                        csv.writer(rg_f).writerow([n, os.path.basename(os.path.normpath(a.regrasp_bundle)), why or "", "; ".join(f"{t[0]:.1f}s {t[3]}" for t in rtags), memo, 0])
+                        rg_f.flush()
+                        if not auto:
+                            input("[재파지만] 피펫을 손으로 잡은 뒤 엔터 -> 로봇 손을 폅니다: ")
+                        hand.pose("ready", ms=1500)
+                        if why is not None or (n < a.runs and not ask("피펫을 거치대에 돌려놓았으면 다음 회를 할까요?")):
+                            break
+                        continue
+                    go = why is None and ask("이어서 팁 끼우기로 갈까요? (놓쳤거나 이상하면 n)")
+                    csv.writer(rg_f).writerow([n, os.path.basename(os.path.normpath(a.regrasp_bundle)), why or "", "; ".join(f"{t[0]:.1f}s {t[3]}" for t in rtags), memo, int(go)])
+                    rg_f.flush()
+                    if not go:
+                        print("[재파지] 여기서 멈춘다 - 손은 붙잡고 있다. 피펫을 받친 뒤 손을 풀 것")
+                        break
                 if a.full:                                                # CES sequence() 와 같은 순서 (팁 확인은 압력센서, 애매하면 사람)
                     slot = a.tip_start + n - 1
                     dx, dy = ms.tip_offset(slot)
@@ -437,12 +553,24 @@ def main():
                     if n == 1 and not ask("lifting -> move_remove_tip 직선 이동 (CES st_return_lift 의 반대 방향) 할까요?"):
                         break
                     arm.movel("move_remove_tip", vel=100)
+            if a.eject_ces:                                               # 팁 버리기 = CES 규칙 그대로 -> 내려놓기
+                rr = ms.st_remove_tip(arm, hand)
+                runs_w.writerow([n, mode, bname, 0, "", "", "", "", 0, "", f"pushes {rr['pushes']} by {rr['by']}"])
+                runs_f.flush()
+                ms.st_return_lift(arm)
+                ms.st_place(arm, hand)
+                placed = "" if auto else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
+                place_w.writerow([n, mode, bname, placed])
+                place_f.flush()
+                if n < a.runs and not ask("다음 회를 할까요?"):
+                    break
+                continue
             hand.pose(start if thumb_up else "rdy_push_tip", ms=1000)
             if not a.empty:
                 arm.movel("remove_tip_down", vel=100)
             hand.wait_arrive(timeout=10.0)
             # 4. 쥔 상태 메모 (사진 대신) + 시작 확인
-            grip = "" if a.dry_run else input("\n쥔 상태 메모 (예: 손바닥에 붙음 / 손끝에 걸림 / 기울어짐, 엔터로 건너뜀): ").strip()
+            grip = "" if auto else input("\n쥔 상태 메모 (예: 손바닥에 붙음 / 손끝에 걸림 / 기울어짐, 엔터로 건너뜀): ").strip()
             if a.teach_thumb:                                             # 루프 대신 엄지 고치기 -> 내려놓기
                 goal, saved = teach_thumb(io, rdy, push, out if a.dry_run else os.path.join(HERE, "real2sim"), runner, a.max_step_deg, start)
                 runs_w.writerow([n, mode, bname, int(a.empty), grip, "", "", "", 0, "", f"saved {saved}" if saved else "저장 안 함"])
@@ -461,7 +589,7 @@ def main():
                 ok = j2 >= ms.EJECT_J2_OK_DEG
                 print(f"[button] 엄지 J2 {j2:.1f}° -> {'끝까지 눌림' if ok else '덜 눌림'} (기준 {ms.EJECT_J2_OK_DEG:g}°)")
                 goal = thumb_back(io, goal, start)
-                summary = "" if a.dry_run else input("한 줄 요약 (엔터로 건너뜀): ").strip()
+                summary = "" if auto else input("한 줄 요약 (엔터로 건너뜀): ").strip()
                 runs_w.writerow([n, mode, bname, int(a.empty), grip, f"{j2:.1f}", int(ok), why or "", len(tags), "; ".join(f"{t[0]:.1f}s {t[3]}" for t in tags), summary])
                 runs_f.flush()
             # 7. 규칙: 올라가 내려놓기
@@ -471,16 +599,21 @@ def main():
                 arm.movel("move_remove_tip", vel=100)
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
-                placed = "" if a.dry_run else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
+                placed = "" if auto else input("피펫을 거치대에 잘 놨나요? (o / x 이유, 엔터로 건너뜀): ").strip()
                 place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
             if n < a.runs and not ask("다음 회를 할까요?"):
                 break
     except KeyboardInterrupt:
         print("\n중단 (Ctrl+C) - 손은 지금 목표를 붙잡고 있다")
+        if not a.dry_run:                                                 # 12-23: 어디서 왜 무너졌나 남긴다
+            with open(os.path.join(out, "stop_note.txt"), "w") as f:
+                f.write(f"{time.strftime('%H:%M:%S')} {n} 회째: " + input("왜 멈췄나요? (엔터로 건너뜀): ").strip() + "\n")
     finally:
         runs_f.close()
         place_f.close()
+        if rg_f:
+            rg_f.close()
         tagger.f.close()
         if logger:
             logger.stop()

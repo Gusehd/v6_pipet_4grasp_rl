@@ -2,6 +2,24 @@
 
 > **12-22 오후 실기: 바로 아래 "12-22 오후: 검지 고정" 부터.**
 
+## 12-23: 재파지 정책 (`--regrasp-bundle`)
+
+고리를 뗀 직후부터 5 초, CES `st_regrasp` (약 14 초) 를 대신한다 (고리 떼기 규칙 2.4 초 + 정책 5 초). 끝 손 목표 = 규칙 grasp4. 실기에서는 아직 안 돌려봄. `R=deploy/bundles/RGSd`
+RGSd (관측 지연 0-2 step 까지 학습), sim 연결 성공 (1024 회): 지연 0 / 0.05 / 0.10 초 = 89.8 / 90.5 / 87.8 %, 놓침 등 실패 2.0 / 2.8 / 4.0 %. 끝 자세 (규칙 정답과의 차이 중앙값) 4.6 mm, 7.2°.
+
+| 단계 | 명령 | 회 |
+|---|---|---|
+| 1-1 빈손 (거치대에서 피펫을 빼 둔다) | `python deploy/run_push_tip.py --regrasp-only --runs 1 --regrasp-bundle $R` | 1 |
+| 1-2 피펫, 정책까지만 (끝에 손으로 잡고 엔터 -> 손을 편다) | `python deploy/run_push_tip.py --regrasp-only --runs 3 --regrasp-bundle $R` | 3 |
+| 1-3 재파지 정책 + 나머지 규칙 | `python deploy/run_push_tip.py --eject-ces --tip-check --runs 3 --tip-start 0 --regrasp-bundle $R` | 3 |
+| 2-1 정책 2 개 + 규칙 | `python deploy/run_push_tip.py --tip-check --runs 3 --tip-start 3 --regrasp-bundle $R --bundle deploy/bundles/P4H_t3cs27999_S600s2_tact0 --index-rule` | 3 |
+| 2-2 규칙만 연속 | `python deploy/run_push_tip.py --eject-ces --tip-check --minutes 20 --tip-start 0` | 20 분 |
+| 2-3 정책 2 개 연속 | 2-1 명령에서 `--runs 3 --tip-start 3` 대신 `--minutes 20 --tip-start 0` | 20 분 |
+
+- 앞 단계가 되어야 다음으로. 재파지 중에는 피펫 아래를 받친다. 로봇은 놓침을 모른다 -> 연속 실행은 사람이 보고 Ctrl+C (이유를 `stop_note.txt` 에 남김)
+- 2-2 와 2-3 은 랙을 채우고, 시작 모터 온도를 1 °C 안으로 맞춘다
+- 로그: `regrasp_NN.csv` (20 Hz), `regrasp.csv` (회별), 나머지는 예전과 같다
+
 ## 12-22 오후: 검지 고정 (`--index-rule`)
 
 오전 결과 (docs/real_1222.md): 1 순위 버튼 5/5, 거치대 3/3 실패. 정책 검지가 관측과 무관하게 감겨 (J1 +27~32°, 전류 상한) 피펫을 옆으로 밀었다.
