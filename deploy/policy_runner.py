@@ -28,7 +28,12 @@ class PolicyRunner:
         with open(os.path.join(bundle_dir, "bundle.json"), encoding="utf-8") as f:
             b = json.load(f)
         self.b = b
+        torch.set_num_threads(1)                                         # 12-23: 기본 (코어 전부) 이면 다른 프로그램과 겹칠 때 한 step 이 200 ms 까지 늘어 루프가 멈춘다. 1 이면 겹쳐도 2 ms
         self.policy = torch.jit.load(os.path.join(bundle_dir, "policy.pt"), map_location=device).eval()
+        if "obs_dim" in b and not b.get("warp_max"):                     # 첫 계산 (약 20 ms) 을 미리 해 둔다
+            with torch.no_grad():
+                for _ in range(3):
+                    self.policy(torch.zeros(1, int(b["obs_dim"]) + int(b["hist_len"]) * 40, device=device))
         self.device = device
         a = lambda k: np.asarray(b[k], dtype=np.float64)   # noqa: E731
         self.ref, self.ref_ma, self.relax_w = a("ref"), a("ref_ma"), a("relax_w")
