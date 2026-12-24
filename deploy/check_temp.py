@@ -21,4 +21,7 @@ for n, v, r in zip(names, t, REF):
     print(f"{n:10s} {v:3d}  (policy start {r:2d}, {v - r:+d})")
 mean, rmean = sum(t) / 20, sum(REF) / 20
 print(f"mean {mean:.1f} (policy start {rmean:.1f}, {mean - rmean:+.1f})  max {max(t)} (policy start {max(REF)})")
-print("-> similar (mean within 1 °C, max within 2 °C)" if abs(mean - rmean) <= 1.0 and max(t) - max(REF) <= 2 else "-> still hot, keep cooling")
+if abs(mean - rmean) <= 1.0 and abs(max(t) - max(REF)) <= 2:
+    print("-> similar (mean within 1 °C, max within 2 °C)")
+else:
+    print("-> still hot, keep cooling" if mean > rmean else "-> colder than the policy start (cooling longer will not help)")
