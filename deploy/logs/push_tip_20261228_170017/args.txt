@@ -1,0 +1,1 @@
+deploy/run_push_tip.py --runs 1 --regrasp-bundle deploy/bundles/RGSd --bundle deploy/bundles/P4H_t3cs27999_S600s2_tact0 --index-rule --tip-start 5 --release-after 0.7

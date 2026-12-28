@@ -1,0 +1,1 @@
+deploy/run_push_tip.py --regrasp-only --runs 5 --regrasp-bundle deploy/bundles/RGSd --regrasp-replay deploy/replay/rg_sim_1228.npz

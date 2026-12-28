@@ -1,0 +1,5 @@
+wall_time,cycle,attempt,check_mode,sensor,base_hpa,end_hpa,rise_hpa,base_temp_c,end_temp_c,dtemp_c,temp_k_hpa_per_c,rise_comp_hpa,threshold_hpa,palm_ok,thumb_sensor,thumb_base_hpa,thumb_end_hpa,thumb_rise_hpa,thumb_dtemp_c,thumb_rise_comp_hpa,thumb_threshold_hpa,thumb_ok,sensor_ok,sensors_agree,sensor_trusted,bump_rise_hpa,bump_threshold_hpa,bump,vision_ok,vision_iou,vision_area_ratio,vision_cover,vision_cover_ok,vision_cover_fail,vision_reason,vision_image,decided_by,result_ok
+2026-12-28 17:08:26.378,1,1,sensor,Palm_P2,1032.9,1046.4,13.5,38.92,38.96,0.04,1.0,13.5,12.0,1,Thumb_P1,1032.0,1032.0,0.0,0.02,-0.0,7.0,1,1,1,1,2.2,10.0,0,,,,,,,,,repeat,1
+2026-12-28 17:08:38.677,1,2,sensor,Palm_P2,1031.9,1037.0,5.1,38.97,39.01,0.04,1.0,5.0,12.0,0,Thumb_P1,1033.0,1032.0,-1.0,0.03,-1.0,7.0,1,1,0,1,-0.5,10.0,0,,,,,,,,,skip,1
+2026-12-28 17:10:17.302,2,1,sensor,Palm_P2,1056.5,1062.0,5.5,39.41,39.47,0.06,1.0,5.4,12.0,0,Thumb_P1,1037.7,1039.1,1.4,0.03,1.4,7.0,1,1,0,1,-2.0,10.0,0,,,,,,,,,repeat,1
+2026-12-28 17:10:29.602,2,2,sensor,Palm_P2,1045.9,1033.0,-12.9,39.48,39.55,0.07,1.0,-13.0,12.0,0,Thumb_P1,1037.0,1030.0,-7.0,0.03,-7.0,7.0,1,1,0,1,-13.9,10.0,0,,,,,,,,,skip,1
