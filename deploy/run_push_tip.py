@@ -135,9 +135,12 @@ def policy_step(runner, r, virtual_thumb):
     return runner.step(q, qd, r["cur_ma"], r["pressure_hpa"], "hpa")
 
 
-def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=None):
+def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=None, release_after=0.0, ok_deg=58.0, idle=None, wait_s=N_WAIT * DT):
     """rdy_push_tip 에 도착해 팔이 멈춘 상태에서 6 초. runner = None 이면 규칙 (4지 = rdy_push_tip 그대로).
     start: 손이 실제로 있는 시작 자세 (엄지 up 이면 rdy 와 엄지만 다르다). 엄지는 start -> push 로 누른다. 정책은 늘 CES rdy 에서 시작한다.
+    release_after > 0 (12-28): 누르기 시작 뒤 엄지 J2 가 ok_deg 를 넘고 이 시간 [초] 이 지나면 6 초를 다 기다리지 않고 끝낸다. 안 넘으면 6 초 그대로.
+    idle: 닿지 않을 때 압력 18 개 [hPa]. 주면 누르기 직전 중지 끝 압력을 찍는다 (12-28 분석: 15 hPa 아래면 걸리기 쉽다).
+    wait_s (12-28): 누르기 전 대기 [초]. 2.0 보다 짧으면 정책의 시각을 그만큼 건너뛰어 바로 누르기 구간을 보여 준다 (sim eval_policy WAIT_SKIP 과 같다).
     돌려주는 값: (마지막 목표 deg 20, 마지막 관절각 deg 20, 멈춘 이유 또는 None)."""
     rdy, push = np.asarray(rdy, dtype=np.float64), np.asarray(push, dtype=np.float64)
     start = rdy.copy() if start is None else np.asarray(start, dtype=np.float64)
@@ -149,29 +152,43 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
         runner.start_from(hand_target=runner.deg_to_rad(rdy))
         runner._vth = None
         assert runner.n_policy - runner.k == N_WAIT and runner.n_act - runner.k == N_TOTAL, "묶음 시각표가 2 초 + 4 초가 아니다"
+    n_wait = int(round(wait_s / DT))
+    skip, n_total = N_WAIT - n_wait, N_TOTAL - N_WAIT + n_wait
     goal = start.copy()
     f = open(log_path, "w", newline="")
     w = csv.writer(f)
     w.writerow(["t", "wall", "phase"] + [f"q_deg_{i}" for i in range(20)] + [f"cur_ma_{i}" for i in range(20)] + [f"hpa_{n}" for n in PRESSURE_NAMES]
                + [f"goal_deg_{i}" for i in range(20)] + [f"goal_ma_{i}" for i in range(20)] + [f"action_{i}" for i in range(20)])
-    print("\n[0.0 s] 대기 시작 — 피펫이 그대로 있나 보세요 (2 초 뒤 엄지가 누릅니다)")
+    print(f"\n[0.0 s] 대기 시작 — 피펫이 그대로 있나 보세요 ({wait_s:g} 초 뒤 엄지가 누릅니다)")
     print(KEY_HELP, flush=True)
     tagger.phase = "대기"
     tagger.ms.mark_step("push_tip:wait")
     stop_reason, slow, clipped, q = None, 0, 0, rdy.copy()
+    i_ok, t_end, mid = None, n_total * DT, PRESSURE_NAMES.index("Middle_P1")
     t0 = time.monotonic()
     try:
-        for i in range(N_TOTAL):
+        for i in range(n_total):
             tick = time.monotonic()
             t = i * DT
-            if i == N_WAIT:
-                print("[2.0 s] 엄지 누르기 시작 — 밀림 · 딸깍 보세요", flush=True)
+            if i == n_wait:
+                if runner is not None:
+                    runner.k += skip
+                print(f"[{t:.1f} s] 엄지 누르기 시작 — 밀림 · 딸깍 보세요", flush=True)
                 tagger.phase = "누르기"
                 tagger.ms.mark_step("push_tip:push")
             r = io.read()
             q = np.asarray(r["q_deg"], dtype=np.float64)
             if not np.all(np.isfinite(q)):
                 raise RuntimeError("관절각을 읽지 못했다")
+            if i == n_wait and idle is not None:
+                m = float(r.get("pressure_raw_hpa", r["pressure_hpa"])[mid]) - float(idle[mid])
+                print(f"[쥔 상태] 누르기 직전 중지 끝 압력 +{m:.1f} hPa ({'중지에 안 얹힌 듯, 걸리기 쉬움' if m < 15.0 else '정상'})", flush=True)
+            if i > n_wait and i_ok is None and q[2] >= ok_deg:
+                i_ok = i
+            if release_after > 0 and i_ok is not None and (i - i_ok) * DT >= release_after - 1e-6:
+                t_end = t
+                print(f"[{t:.1f} s] 다 눌림 ({i_ok * DT:.2f} s 에 J2 {ok_deg:g}° 넘음) + {release_after:g} s -> 바로 뗀다", flush=True)
+                break
             ma = np.full(20, FINGER_MA)
             act = np.zeros(20)
             if runner is not None:
@@ -193,10 +210,10 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
                     clipped += 1
                 goal[:4] += np.clip(d, -max_step_deg, max_step_deg)
                 ma[:4] = ma_p[:4]
-            elif i < N_WAIT:                                                # 엄지: 규칙 (start -> push_tip)
+            elif i < n_wait:                                                # 엄지: 규칙 (start -> push_tip)
                 goal[:4] = start[:4]
             else:
-                goal[:4] = start[:4] + (push[:4] - start[:4]) * min_jerk((t - N_WAIT * DT) / RAMP_S)
+                goal[:4] = start[:4] + (push[:4] - start[:4]) * min_jerk((t - n_wait * DT) / RAMP_S)
                 ma[:4] = THUMB_MA
             io.write(goal, ma)
             w.writerow([f"{time.monotonic() - t0:.3f}", f"{time.time():.3f}", tagger.phase] + [round(float(v), 2) for v in q] + [round(float(v), 1) for v in r["cur_ma"]]
@@ -209,7 +226,7 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
             time.sleep(max(0.0, DT - spent))
     except HandFault as e:
         io.hold()
-        if not (i >= N_WAIT and e.bits == OVERLOAD_BIT):
+        if not (i >= n_wait and e.bits == OVERLOAD_BIT):
             raise
         stop_reason = f"누르기 중 손 과부하 0x{e.bits:04X} (t = {i * DT:.1f} s)"   # run_policy_core.py 와 같게: 누르기 과부하는 끝으로 본다
         print(f"[loop] {stop_reason} - 전류를 내리고 끝낸다 (피펫은 쥔 채)")
@@ -219,7 +236,7 @@ def push_window(io, runner, rdy, push, tagger, log_path, max_step_deg, start=Non
         raise
     finally:
         f.close()
-    print(f"[6.0 s] 끝 (목표 변화 제한에 걸린 step {clipped})")
+    print(f"[{t_end:.1f} s] 끝 (목표 변화 제한에 걸린 step {clipped})")
     return goal, q, stop_reason
 
 
@@ -387,7 +404,16 @@ def main():
     ap.add_argument("--eject-ces", action="store_true", help="12-23: 팁 버리기를 6 초 루프 대신 CES 규칙 (st_remove_tip) 그대로")
     ap.add_argument("--minutes", type=float, default=0.0, help="12-23: 이 시간 [분] 동안 계속 돈다 (메모·확인 없음, 매 회 거치대만 묻는다: 엔터 = 잘 놓음). 시간이 지나면 그 회를 마치고 끝. 멈추기 = Ctrl+C")
     ap.add_argument("--rg-max-step-deg", type=float, default=20.0, help="재파지 정책 손 목표의 한 step 변화 제한 (sim 최대 17.3°, 넘으면 이상한 값)")
+    ap.add_argument("--release-after", type=float, default=0.0, help="12-28: 엄지 J2 가 58° 를 넘고 이 시간 [초] 뒤에 바로 뗀다 (예 1.0, 0.5). 0 = 예전처럼 6 초 다 채움")
+    ap.add_argument("--wait", type=float, default=2.0, help="12-28: 누르기 전 대기 [초] (기본 2.0 = 학습 때와 같음). 줄이면 정책 시각을 건너뛴다. sim 확인 전에는 쓰지 말 것")
+    ap.add_argument("--tip-inserts", type=int, default=1, help="12-28 어긋난 자리 시험: 팁 끼우기를 같은 칸에서 이만큼 일부러 되풀이 (2 = 두 번). --tip-check 와 같이 못 쓴다")
     a = ap.parse_args()
+    if a.tip_inserts < 1 or (a.tip_inserts > 1 and (a.tip_check or not a.full)):
+        ap.error("--tip-inserts 는 1 이상, 2 이상이면 전체 순서에서만 쓰고 --tip-check 와 같이 못 쓴다")
+    if not 0.1 <= a.wait <= 2.0:
+        ap.error("--wait 는 0.1 ~ 2.0 초")
+    if a.release_after < 0 or (a.release_after > 0 and (a.eject_ces or a.teach_thumb or a.regrasp_only)):
+        ap.error("--release-after 는 0 이상이고 6 초 루프에서만 쓴다 (--eject-ces, --teach-thumb, --regrasp-only 와 같이 못 쓴다)")
     if a.empty:
         a.full = False                                                    # 빈손은 팔을 안 움직이므로 전체 순서가 없다
 
@@ -423,7 +449,7 @@ def main():
             print(f"[thumb] 분주 뒤 엄지를 {tp['up_thumb_deg']} 로 들고 그대로 팁 버리기 자리까지 (정책 관측의 엄지는 sim 값)")
     thumb_up = start[:4] != list(rdy[:4])
     bname = "rule" if a.rule else os.path.basename(os.path.normpath(a.bundle))   # 12-22: runs.csv · place.csv 에 묶음 이름 (전에는 안 남아 동작 패턴으로 추정했다)
-    mode = ("idxrule_" if (a.index_rule and not a.rule) else "") + ("teach_" if a.teach_thumb else "") + ("rule" if a.rule else "policy") + ("_full" if a.full else "") + ("_thumbfix" if a.thumb_pose else "")
+    mode = ("idxrule_" if (a.index_rule and not a.rule) else "") + ("teach_" if a.teach_thumb else "") + ("rule" if a.rule else "policy") + ("_full" if a.full else "") + ("_thumbfix" if a.thumb_pose else "") + (f"_rel{a.release_after:g}" if a.release_after > 0 else "") + (f"_wait{a.wait:g}" if a.wait < 2.0 else "") + (f"_ins{a.tip_inserts}" if a.tip_inserts > 1 else "")
 
     use_press = not (a.regrasp_only or a.eject_ces)                       # 6 초 루프를 쓰는가
     if not use_press:
@@ -488,6 +514,7 @@ def main():
             print(f"\n===== {n}/{a.runs} 회 ({mode}{', 빈손' if a.empty else ''}) =====")
             # 1. 시작 자세 + 압력 영점
             ms.st_start(arm, hand)
+            idle = None
             if a.dry_run:
                 io = FakeHand(np.asarray(rdy, dtype=np.float64), dt=DT, n_tact=18)
             else:
@@ -534,6 +561,11 @@ def main():
                     attempt, fails = 1, 0
                     while True:
                         chk = ms.st_tip_insert(arm, hand, tip, attempt)
+                        if attempt < a.tip_inserts:                       # 12-28: 일부러 한 번 더 끼워 피펫이 밀리게 한다
+                            ms.tip_check_log(chk, attempt, bool(chk and chk.get("ok")), "repeat")
+                            ms.st_tip_ready(arm, hand, tip, vel=None)
+                            attempt += 1
+                            continue
                         if not a.tip_check:                               # 한 번 끼우고 그대로 넘어간다 (센서 판단은 기록만)
                             ok = bool(chk and chk.get("ok"))
                             ms.tip_check_log(chk, attempt, ok, "skip")
@@ -588,7 +620,7 @@ def main():
                 # 5. 6 초 루프
                 tagger.start(n, mode)
                 try:
-                    goal, q, why = push_window(io, runner, rdy, push, tagger, os.path.join(out, f"loop_{n:02d}.csv"), a.max_step_deg, start)
+                    goal, q, why = push_window(io, runner, rdy, push, tagger, os.path.join(out, f"loop_{n:02d}.csv"), a.max_step_deg, start, a.release_after, ms.EJECT_J2_OK_DEG, idle, a.wait)
                 finally:
                     tags = tagger.stop()
                 # 6. 버튼 판정 -> 엄지 복귀 -> 요약
@@ -596,7 +628,7 @@ def main():
                 ok = j2 >= ms.EJECT_J2_OK_DEG
                 print(f"[button] 엄지 J2 {j2:.1f}° -> {'끝까지 눌림' if ok else '덜 눌림'} (기준 {ms.EJECT_J2_OK_DEG:g}°)")
                 goal = thumb_back(io, goal, start)
-                summary = "" if auto else input("한 줄 요약 (엔터로 건너뜀): ").strip()
+                summary = "" if auto else input("팁이 빠졌나요? + 한 줄 요약 (예: o 그대로 / x 걸림, 엔터로 건너뜀): ").strip()
                 runs_w.writerow([n, mode, bname, int(a.empty), grip, f"{j2:.1f}", int(ok), why or "", len(tags), "; ".join(f"{t[0]:.1f}s {t[3]}" for t in tags), summary])
                 runs_f.flush()
             # 7. 규칙: 올라가 내려놓기
