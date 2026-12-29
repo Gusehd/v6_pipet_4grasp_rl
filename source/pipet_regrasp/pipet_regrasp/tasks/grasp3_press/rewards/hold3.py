@@ -989,3 +989,217 @@ class P4HtpRewards(RewardsCfg):
     slip_ref_deg: float | None = 5.0
     w_face_hold: float = 0.0
     face_hold_scale_m: float = 0.005
+
+
+@configclass
+class P4Ht4iRewards(RewardsCfg):
+    """P4H_t4i (2026-12-21 10:50, 사용자 "진행"): P4Ht2 (= P4Ht3c 보상) 에서 하나만 더함 - 누르기 구간 검지 받침 보상 w_index_press 0.25 (2 N 에서 포화).
+    근거: 검지는 12-10 부터 자유 관절인데 1 순위 (t3cs2 S600s2) 는 누르는 동안 검지 0.9 N (중지 3.5·소지 4 N). 판정에 넣어도 0.1 s 만 맞으면 돼서
+    검지 1 N 조건을 넣어도 지금 정책의 91.7 % 가 통과 -> 판정으로는 거의 안 바뀜, 보상으로 함. 크기: 80 step x 0.25 = 최대 +20 (지금 약 +9), 열 -10.7·피크 -10.1 과 비슷.
+    가설: 엄지 누르는 반력을 검지가 가까이서 받치면 중지·소지 힘과 가장 뜨거운 4지 관절 전류가 준다.
+    예측 (맞으면): 검지 힘 0.9 -> 1.5 N 이상, 중지+소지 힘 감소, 4지 최고 관절 전류 85 mA 아래, 밀림 7.8 mm 아래, 성공 95 % 유지.
+    틀리면: 검지 힘만 오르고 4지 전류 합이 오름 (검지는 비용일 뿐)."""
+    name: str = "P4Ht4i"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+    w_index_press: float = 0.25
+    index_press_ref_n: float = 2.0
+
+
+@configclass
+class P4HtRRewards(RewardsCfg):
+    """P4H_tR (2026-12-21 15:40, 사용자: 누른 뒤 다음 규칙 모션 (거치대 걸기) 이 이어받을 상태로 돌려놓기, 동료의 모듈화 방식).
+    P4Ht2 보상 그대로 + 복귀 구간 (누르기 끝 뒤 4 s) 두 항. 성공 +100 은 env 에서 '누르기 성공 그리고 끝 1 s 복귀 유지' 로 바뀜 (env_cfg ret_*).
+      ret_pose  +0.3 x exp(-mm/5) x exp(-deg/5)  손 안 피펫 자세 -> 에피소드 시작 자세 (80 step 최대 +24)
+      ret_joint +0.2 x exp(-최대 관절 차 deg/5)   손 목표 -> 시작 목표 rdy_push_tip (최대 +16)
+    근거: 1 순위 student 의 손 안 자세 오차 (에피소드 평균) 8.6 mm·6.4° vs 규칙 4.0 mm·3.0°, 대기 중 이동 11.9 vs 0.7 mm -> 다음 규칙 모듈이 받는 상태가 규칙과 다름.
+    예측: 복귀 통과율이 출발점 (t3cs2 7999 를 이 판정으로) 보다 오르고, 손 안 자세 오차가 규칙 수준 (~4 mm) 쪽으로, 대기 중 이동도 줄어듦 (안 옮기는 것이 되돌리기보다 쉬움).
+    누르기 성공은 ~95 % 유지 기대. 빗나가면: 3지 접촉 (약지를 붙이려 피펫을 옮김) 과 '안 옮기기' 가 부딪히는지부터 본다."""
+    name: str = "P4HtR"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+    w_ret_pose: float = 0.3
+    ret_pose_scale_mm: float = 5.0
+    ret_pose_scale_deg: float = 5.0
+    w_ret_joint: float = 0.2
+    ret_joint_scale_deg: float = 5.0
+
+
+
+@configclass
+class P4HtR2Rewards(RewardsCfg):
+    """P4H_tR2 (2026-12-21 17:50): P4HtR 에서 복귀 두 항의 세기·폭만 바꿈 (한 가지: 복귀 길잡이 세기).
+    P4H_t3cR 결과 (8000 -> 8250): 복귀 통과 0 % 그대로, 관절 차 26.4° 그대로, 끝 피펫 자세 중앙 13.8 -> 36 mm 로 오히려 나빠짐, heat -20.9 -> -25.4.
+    원인 (추측): 출발점 13 mm·10°·26° 에서 exp(-x/5) 가 0.01 아래라 기울기가 없고 (ret_pose 0.21/에피소드, 최대 24),
+    복귀 80 step 동안의 전류 벌점이 이겨서 손을 풀어 피펫이 미끄러짐.
+    바꿈: 폭 5 -> 15 (mm·°·관절°), 세기 0.3 -> 1.0, 0.2 -> 0.5 (80 step 최대 80 + 40, heat ~ -25 보다 큼).
+    예측: 끝 자세 중앙이 13.8 mm 에서 줄어 8 mm 아래, 관절 차 26° 가 5° 쪽으로, 복귀 통과 > 0 %. 누르기 성공 ~95 % 유지."""
+    name: str = "P4HtR2"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+    w_ret_pose: float = 1.0
+    ret_pose_scale_mm: float = 15.0
+    ret_pose_scale_deg: float = 15.0
+    w_ret_joint: float = 0.5
+    ret_joint_scale_deg: float = 15.0
+
+
+@configclass
+class P4HtR2hRewards(RewardsCfg):
+    """P4H_tR2h (2026-12-21 19:00, 사용자 승인 + "전류는 제일 후순위"): P4HtR2 에서 하나만 바꿈 - 복귀 구간 (k > k_ret) 에는 heat · peak4 벌점 없음.
+    근거: R2f (7999 이어서, std 0.2) 85 회 동안 전류 H 0.168 -> 0.075, 끝 피펫 오차 12 -> 49 mm 가 같이 움직임 (누른 뒤 손을 풀어 아끼는 거래).
+    복귀 4 s 는 실기에서 규칙이 300 mA 로 쥐는 구간이라 이 구간 전류를 아끼는 것은 목표가 아님. 누르는 동안의 전류 벌점은 그대로.
+    예측: 끝 피펫 오차가 커지지 않음 (12 mm 근처 또는 줄어듦). 손 목표 26° (자유 검지) 는 이것으로 안 풀릴 수 있음 -> 그때 R3 (복귀 구간 규칙)."""
+    name: str = "P4HtR2h"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+    w_ret_pose: float = 1.0
+    ret_pose_scale_mm: float = 15.0
+    ret_pose_scale_deg: float = 15.0
+    w_ret_joint: float = 0.5
+    ret_joint_scale_deg: float = 15.0
+    heat_ret_off: bool = True
+
+@configclass
+class P4Ht4hRewards(RewardsCfg):
+    """P4H_t4h (2026-12-21 12:00, 사용자 정의 "검지를 catch 점에 걸어 두기"): P4Ht2 (= P4Ht3c 보상) 에서 하나만 더함 - 검지 걸이 보상
+    + 0.15 x exp(-d / 2 cm) x (0.3 + 0.7 x 검지 접촉), 정책 에피소드 전 구간 (대기·누르기). d = 검지 Link03~05 ~ 피펫 catch 점 (쥘 때 검지를 거는 헤드 아랫면). 최대 약 +18.
+    배경: 쥐기 규칙은 검지를 헤드 아랫면에 걸어 피펫을 들지만 rdy_push_tip 에서 뗀다 (12-07 skill 분리). 1 순위는 누르는 동안 검지 0.9 N (위치 무관).
+    가설: 검지가 헤드 밑을 받치면 엄지 누르기 반력·피펫 무게를 가까이서 받아 중지·소지 힘과 손 안 이동이 준다 (사람이 피펫 쥐는 방식).
+    예측 (맞으면): 검지-catch 거리 감소·접촉 증가, 대기 중 손 안 이동 11.9 mm 아래, 누를 때 밀림 7.8 mm 아래, 4지 최고 관절 85 mA 아래, 성공 95 % 유지.
+    틀리면: 검지만 걸리고 4지 전류 합이 오름 (걸이는 비용일 뿐) 또는 엄지 누르기를 방해해 성공이 떨어짐."""
+    name: str = "P4Ht4h"
+    w_eff_bonus: float = 0.0
+    succ_reward: float = 100.0
+    fail_penalty: float = 50.0
+    fail_penalty_click: float | None = 50.0
+    w_pose_pos: float = 0.0
+    w_pose_rot: float = 0.0
+    pose_pos_scale_m: float = 0.01
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 4.0
+    w_inhand_vel: float = 0.05
+    torque3_lambda: float = 0.0
+    heat_lambda: float = 2.8
+    heat_fingers: str = "four"
+    w_peak4: float = 20.0
+    heat_thumb_w: float = 0.3
+    heat_p: float = 4.0
+    heat_H_rule: float = 0.13       # 규칙 (rr0s05 model_7148) 을 P4Hs 판정으로 512 env 평가한 성공 에피소드 H 평균 0.1286 (12-17, logs/p4/evalHs2_model_7148.log). P4H_r 7350 은 0.223 -> 출발 보너스 약 -21
+    w_unpressed: float = 50.0
+    w_click_ok: float = 0.7
+    w_pre_dist: float = 0.15
+    pre_dist_scale_m: float = 0.03
+    w_click_depth: float = 0.3
+    w_pre_press: float = 0.5
+    w_click_slip: float = 0.0
+    slip_ref_mm: float | None = 5.0
+    slip_ref_deg: float | None = 5.0
+    w_face_hold: float = 0.0
+    face_hold_scale_m: float = 0.005
+    w_index_hook: float = 0.15
+    index_hook_scale_m: float = 0.02

@@ -12,7 +12,7 @@ from pipet_regrasp.demo import tcp_to_flange_world
 from pipet_regrasp.kinematics import ik_world
 
 from .env import Grasp3PressEnv
-from .insert_path import tcp_at
+from .insert_path import schedule, tcp_at
 from .regrasp_cfg import MARKS, SEGS  # noqa: F401
 
 class Grasp3PressInsertEnv(Grasp3PressEnv):
@@ -25,8 +25,9 @@ class Grasp3PressInsertEnv(Grasp3PressEnv):
         n1 = self.n_policy * cfg.decimation
         q, rows = self.arm_path[-1].cpu().numpy().astype(float), []
         worst = 0.0
+        segs = SEGS if getattr(cfg, "t_grasp4_end", None) is None else schedule(cfg.t_grasp4_end)[0]
         for k in range(n0, n1 + 1):
-            p, r = tcp_at(SEGS, k * self.physics_dt - self.t_app)
+            p, r = tcp_at(segs, k * self.physics_dt - self.t_app)
             q, ep, er = ik_world(*tcp_to_flange_world(p, r), q, iters=50)
             worst = max(worst, ep)
             rows.append(q.copy())

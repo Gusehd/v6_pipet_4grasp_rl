@@ -252,6 +252,18 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 lr_ck = runner.alg.optimizer.param_groups[0]["lr"]
                 print(f"[RESUME_LR] alg.learning_rate {runner.alg.learning_rate} -> checkpoint lr {lr_ck}", flush=True)
                 runner.alg.learning_rate = lr_ck
+            # 12-21 INIT_STD=x: 이어 학습할 때 행동 노이즈 std 를 x 로 되돌린다 (기본 끔).
+            # t3cs2 7999 는 std 0.04 (처음 0.5, entropy_coef 0 이라 계속 줄어듦) -> 복귀처럼 새 행동을 찾아볼 탐색이 없음.
+            s0 = os.environ.get("INIT_STD")
+            if s0:
+                import math
+                import torch
+                with torch.no_grad():
+                    for n, p in runner.alg.actor.named_parameters():
+                        if n.endswith("log_std_param"):
+                            print(f"[INIT_STD] {n} mean {p.exp().mean().item():.4f} -> {s0}", flush=True); p.fill_(math.log(float(s0)))
+                        elif n.endswith("std_param"):
+                            print(f"[INIT_STD] {n} mean {p.mean().item():.4f} -> {s0}", flush=True); p.fill_(float(s0))
 
         # dump the configuration into log-directory
         dump_yaml(os.path.join(log_dir, "params", "env.yaml"), env_cfg)

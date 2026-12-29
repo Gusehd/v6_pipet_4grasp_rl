@@ -23,6 +23,7 @@ class RewardsCfg:
     heat_lambda: float = 0.0        # 매 step − λ x mean_j (τ_j / τ_ref)²   (τ_ref = env_cfg tau_ref_nm)
     heat_fingers: str = "all"       # 위 평균에 넣는 관절: "all" = 손 20 관절 / "three" = 중지·약지·소지 12 관절 / "four" = 검지~소지 16 관절
     heat_rest_only: bool = False    # 12-18 P4Htr: True 면 heat 벌점을 누르기 (딸깍) 구간 밖에서만 (누를 때는 마음껏 쥐게)
+    heat_ret_off: bool = False      # 12-21 P4HtR2h: True 면 복귀 구간 (k > k_ret) 에는 heat · peak4 벌점 없음 (누른 뒤 손을 풀어 전류를 아끼는 거래를 없앰)
     w_peak4: float = 0.0            # 12-18 P4Ht2: 4지 에피소드 최대 |τ|/τ_ref (정책 step 평균) 가 새로 커진 만큼 − w x 증가분. 에피소드 합 = − w x 에피소드 최대 (terms.peak4)
     w_unpressed: float = 0.0       # 끝까지 돌았는데 기준 깊이만큼 못 누른 에피소드 벌점 (terms.unpressed, 12-16)
     w_eff_bonus: float = 0.0       # 12-17 P4Hs: 성공으로 끝난 step 에 + B x max(0, 1 - H / heat_H_rule) (terms.eff_bonus). 실패면 0 -> 전류를 아끼려 성공을 팔 수 없음
@@ -42,6 +43,15 @@ class RewardsCfg:
     support3_ref_n: float = 1.0     # 위 항에서 '충분히 받친다' 고 보는 손가락 접촉력 [N] (assumed)
     w_ring: float = 0.0             # + w x min(약지 피펫 접촉력 / ring_ref_n, 1), pose 구간만 (H1l, 2026-11-29: 약지만 따로 — 평균 받침 H1k 는 중지·소지로 채워 약지를 안 씀)
     ring_ref_n: float = 0.5         # [N] (assumed)
+    w_index_press: float = 0.0      # 12-21 P4Ht4i: + w x min(검지 피펫 접촉력 / index_press_ref_n, 1), 누르기 (딸깍) 구간만. 엄지 반력을 검지가 받치는지
+    index_press_ref_n: float = 2.0  # [N] 1 순위 student 누르는 동안 중지 ~3.5 N, 소지 ~4 N, 검지 0.9 N (12-21 1024 평가)
+    w_index_hook: float = 0.0       # 12-21 P4Ht4h: + w x exp(-d / index_hook_scale_m) x (0.3 + 0.7 x 검지 접촉), 정책 에피소드 전 구간. d = 검지 ~ catch 점 (env.index_hook_dist)
+    index_hook_scale_m: float = 0.02
+    w_ret_pose: float = 0.0          # 12-21 P4HtR 복귀 구간 손 안 자세 (exp(-mm/scale) x exp(-deg/scale))
+    ret_pose_scale_mm: float = 5.0
+    ret_pose_scale_deg: float = 5.0
+    w_ret_joint: float = 0.0         # 12-21 P4HtR 복귀 구간 손 목표 - 시작 목표 최대 관절 차
+    ret_joint_scale_deg: float = 5.0
     w_tilt: float = 0.0             # − w x 피펫 기울기 [rad]
     w_inhand_vel: float = 0.0       # 들기 뒤 − w x min(손바닥 기준 피펫 각속도 [rad/s] + 10 x 속도 [m/s], 5): 손 안에서 돌거나 흔들리지 않게
     w_pre_dist: float = 0.0         # + w x exp(− 엄지 끝 ↔ 누르는 점 거리 / pre_dist_scale_m)
@@ -55,6 +65,9 @@ class RewardsCfg:
     pose_rot_scale_deg: float = 5.0
     pose_coarse: float = 0.0        # > 0 이면 위 두 항을 (exp(−x/눈금) + exp(−x/(pose_coarse x 눈금))) / 2 로: 멀리서도 기울기가 있게 (exp(−3) = 0.05 라 30 mm 에서는 신호가 거의 없다)
 
+    w_rg_pose_ok: float = 0.0       # RG (12-22 재파지 residual) 2 단계: 정책 끝에서 자세 성공이면 한 번 +
+    w_rg_noz: float = 0.0           # RG 2 단계: 다음 규칙 동작 끝에서 한 번 + w x exp(- 노즐 거리 / rg_noz_mm)
+    rg_noz_mm: float = 5.0
     # ---------- 노즐을 목표 원 중심에 (G 계열 = 재파지, 2026-12-04). e = 노즐-목표 xy 거리 [mm], th = 수직에서 벗어난 각 [deg], env_regrasp 가 잰다 ----------
     w_noz_xy: float = 0.0           # + w x (exp(−e / noz_fine_mm) + exp(−e / noz_coarse_mm)) / 2
     noz_fine_mm: float = 3.0

@@ -9,7 +9,7 @@ from isaaclab.utils.configclass import configclass
 
 from pipet_regrasp.scene_cfg import LAB, SIM, PipetSensorSceneCfg
 
-from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4HhRewards, P4HrRewards, P4HsRewards, P4Hs6Rewards, P4Hs0Rewards, P4HtRewards, P4Ht2Rewards, P4HtnRewards, P4HtrRewards, P4HtpRewards, P4Ht0Rewards, P4RRewards, PTRewards
+from .rewards import J20Rewards, P4FRewards, P4GRewards, P4GcRewards, P4HRewards, P4HbRewards, P4HcRewards, P4HdRewards, P4Hd3Rewards, P4Hd4Rewards, P4HeRewards, P4HhRewards, P4HrRewards, P4HsRewards, P4Hs6Rewards, P4Hs0Rewards, P4HtRewards, P4Ht2Rewards, P4HtnRewards, P4HtrRewards, P4HtpRewards, P4Ht0Rewards, P4Ht4iRewards, P4Ht4hRewards, P4HtRRewards, P4HtR2Rewards, P4HtR2hRewards, P4RRewards, PTRewards
 from .rewards import H1bRewards, H1dRewards, H1jRewards, H1kRewards, H1lRewards, H1q2Rewards, H1qRewards, H1Rewards, H2cRewards, H2fRewards, H2Rewards, H2tRewards, H3Rewards, H3TRewards, O2Rewards, P4Rewards, R1Rewards, R2Rewards, R3Rewards, R4Rewards, R5Rewards, R6Rewards, R7Rewards, R11Rewards, RewardsCfg
 
 _DT = 1.0 / LAB["physics_hz"]                     # 120 Hz (configs/sim_lab.yaml)
@@ -159,6 +159,23 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
     tactile_layout: str = "s13"     # "s13": 손가락 마디 패드 2 개씩 + 손바닥 3 (T17 까지) / "p18": 실기 채널 순서 18 개 (손끝 패드 포함, scene_cfg.TACTILE18)
     warp_max: int = 0               # > 0 이면 행동이 21 개: 21 번째 = 빨리 감기 (들기 뒤 ~ 딸깍 전, 한 step 에 최대 warp_max step 을 더 넘김)
     success_ends: bool = False      # 성공 판정이 나면 에피소드를 바로 끝낸다
+    # 12-21 P4HtR (사용자: 누른 뒤 다음 규칙 모션 (거치대 걸기) 시작 상태로 돌려놓기). ret_s > 0 이면 누르기 ret_press_s 뒤에 복귀 ret_s 초를 붙인다 (에피소드도 그만큼 길어짐).
+    # 복귀: 엄지 목표 -> 시작 목표 (rdy_push_tip, step 당 free_delta), 3지 참조 -> 누르기 시작 참조 (ret_ramp_s), 엄지 전류 300 mA.
+    # 성공 = 누르기 성공 그리고 끝 ret_hold_s 동안 계속 (손 안 피펫 자세 오차 < ret_tol_mm·deg, 손 목표 - 시작 목표 최대 < ret_tol_j_deg). 기본 0 = 끔 (예전 그대로)
+    ret_s: float = 0.0
+    ret_press_s: float = 4.0
+    ret_ramp_s: float = 0.5
+    ret_hold_s: float = 1.0
+    ret_tol_mm: float = 6.0
+    ret_tol_deg: float = 6.0
+    ret_tol_j_deg: float = 5.0
+    prog_n_act: int | None = None   # 진행도 분모의 n_act (None = 지금 n_act). 이어 학습 때 예전 눈금 (684) 을 두면 복귀 구간에서 진행도가 1 을 넘는다
+    # 12-22 깔때기 측정 (사용자: 정책 끝 상태가 다음 규칙 동작에서 먹히는지 재기). tail_s > 0 이면 복귀 (ret_s) 끝 뒤에 규칙 뒷부분 tail_seq 를 재생 (정책 행동 무시,
+    # 실패 종료 끔 = 끝까지 돌림), 에피소드도 tail_s 만큼 길어짐. 평가 전용. tail_seq = ((자세 이름 또는 "hold", 초), ...), demo_1.yaml 순서 (팔 이동은 hold 로 대신)
+    tail_s: float = 0.0
+    tail_seq: tuple = (("hold", 1.0), ("rdy_push_button", 1.0), ("regrasp1", 1.0), ("regrasp0", 1.0), ("hold", 1.0))
+    ret_rule: bool = False          # 12-21 P4Ht3cR3: True 면 복귀 구간 손 목표 20 관절 = 규칙 (누르기 끝 목표 -> 시작 목표 램프), 정책 행동 무시
+    index_rule: bool = False        # 12-22: 검지 4 관절 정책 행동 0 (목표 = 시작 rdy_push_tip). 실기 검지 밀기 대책. 평가만이면 env INDEX_RULE=1
     policy_from_lift: bool = False  # True 면 정책은 들기가 끝난 뒤부터 움직인다 (접근·쥐기·들기는 기준 동작 그대로)
     # 넘겨 밀기 (키프레임 옵션 push_deg) 의 규칙 값 = motion_sequence_full.V6Hand.wait_arrive 기본값: 도착 허용 3°, 멈춤 판정 0.3° / 0.3 초, 한 번에 1.5°
     # 마찰을 부위별로 (2026-11-24 사용자: 센서 패드는 고무라 다른 link 보다 마찰이 높다). None = 전역 값 (configs/sim_lab.yaml friction, 지금 1.0) 그대로.
@@ -216,7 +233,7 @@ class Grasp3PressEnvCfg(DirectRLEnvCfg):
                 usd_path=[os.path.join(USD_DIR, n, n, n + ".usda") for n in names], random_choice=False,
                 activate_contact_sensors=sp.activate_contact_sensors, articulation_props=sp.articulation_props, collision_props=sp.collision_props)
             self.scene.replicate_physics = False
-        self.episode_length_s = self.t_approach_s + self.t_close_s + self.t_lift_s + self.t_hold_s + self.t_click_s
+        self.episode_length_s = self.t_approach_s + self.t_close_s + self.t_lift_s + self.t_hold_s + self.t_click_s + self.ret_s + self.tail_s
         if self.tactile_model == "conservative":                         # 접촉점·센서 자세가 있어야 한다 (pc_<센서> 필터 센서)
             from pipet_regrasp.scene_cfg import TACTILE18
             assert self.tactile_layout == "p18", "보수적 촉각은 p18 배치만"
@@ -1154,3 +1171,91 @@ class Grasp4PressP4Ht3cEnvCfg(Grasp4PressP4Ht2EnvCfg):
     출발점 (P4Ht2f 7600, 1024 평가) 의 누르는 동안 최소 접촉 수: 3 개 7 %, 2 개 92 % -> 이 판정으로는 출발 성공 약 7 %.
     예측: 약지 접촉이 생김, 4지 전류 약간 증가, 누르는 동안 회전 감소, 성공은 7 % 에서 시작해 회복 (회복 못 하면 판정이 너무 세다는 뜻)."""
     succ_min_three_contacts: int | None = 3
+
+
+@configclass
+class Grasp4PressP4Ht3c0EnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t3c0 (2026-12-19 01:20, ablation): P4Ht3c 에서 전류 벌점 둘 (열·피크) 만 끔 (rewards P4Ht0Rewards = P4Ht2 - 열 - 피크).
+    가설 (12-18 23:00): '시점이 정해진 요구 (누를 때 3지 접촉) + 상시 비용 (전류)' 이 미리 조이기를 만든다. t3c7999_S: 대기 F0 2.6 N -> 직전 F1 5.6 N (+3.1).
+    예측: 비용이 없으면 대기 중 헐겁게 쥘 이유가 없음 -> F0 상승 (>= 3.5 N), 미리 조임 (F1-F0) 감소 (< +1.5 N), 4지 토크 증가, 성공은 비슷."""
+    rewards: RewardsCfg = P4Ht0Rewards()
+
+
+@configclass
+class Grasp4PressP4Ht3cHEnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t3cH (2026-12-20 03:50, 사용자 "공격적으로"): P4Ht3c 에서 하나만 바꿈 - 학습 때 시작 상태 뽑기 가중치 (어려운 시작을 더 자주).
+    근거 (1024 기록 평가 5 개): teacher 실패는 거의 모두 손 안 피펫이 크게 어긋난 시작 (281 개 중 26 개, 8 개는 늘 실패) 에서 10 mm 를 못 누름. 정상 시작은 거의 0.
+    가중치 = 1 + 4 x (그 시작의 teacher 실패율) (logs/p4/snap_r2s_w_hard_1220.pt) -> 실패 있던 시작 몫 9 % -> 약 25 %.
+    평가는 가중치 없는 P4Ht3c task 로 (고른 시작). 예측: 어려운 시작 성공 ↑ (teacher 1024 실패 53 -> 35 이하, 성공 96.5 % 이상), 정상 시작 성공은 그대로, 전류 비슷.
+    위험: 늘 실패 8 개가 물리적으로 불가능하면 거기에 매달려 다른 데가 나빠질 수 있음."""
+    snap_weight_file: str | None = os.path.join(P4_DIR, "snap_r2s_w_hard_1220.pt")
+
+
+@configclass
+class Grasp4PressP4Ht4iEnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t4i (2026-12-21 10:50, 사용자 "진행"): P4Ht3c (판정 3지 접촉 3) 에서 보상만 P4Ht4i (= P4Ht2 + 누르기 구간 검지 받침 +0.25 x min(F/2 N, 1)).
+    가설·예측은 rewards/hold3.py P4Ht4iRewards. 시작 = P4H_t3cs2 model_7999 (실기 1 순위의 teacher)."""
+    rewards: RewardsCfg = P4Ht4iRewards()
+
+
+@configclass
+class Grasp4PressP4Ht4hEnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t4h (2026-12-21 12:00, 사용자: C = 검지를 catch 점에 걸어 두기): P4Ht3c 에서 보상만 P4Ht4h (= P4Ht2 + 검지 걸이 +0.15 x exp(-d/2 cm) x (0.3 + 0.7 x 접촉)).
+    가설·예측은 rewards/hold3.py P4Ht4hRewards. 시작 = P4H_t3cs2 model_7999. 3 갈래 비교 (A+ P4Ht3c 400 회 더, B P4Ht2 판정 접촉 0, C 이것)."""
+    rewards: RewardsCfg = P4Ht4hRewards()
+
+
+@configclass
+class Grasp4PressP4Ht3cREnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t3cR (2026-12-21 15:40, 사용자: 누른 뒤 다음 규칙 모션 시작 상태로 복귀 4 s): P4Ht3c + 복귀 구간 (env_cfg ret_*) + 보상 P4HtR.
+    에피소드 6 -> 10 s (대기 2 + 누르기 4 + 복귀 4). 복귀: 엄지 -> 시작 목표 (300 mA), 3지 참조 -> rdy_push_tip, 검지 자유 그대로.
+    성공 = 누르기 성공 (3지 판정 그대로) 그리고 끝 1 s 동안 손 안 피펫 자세 < 8 mm·8° (에피소드 시작 기준), 손 목표 - 시작 목표 < 5° (20 관절 최대).
+    허용 범위는 임시 8 mm·8° (smoke 에서 규칙이 6 mm·6° 를 58 % 만 통과). 거치대 모듈 허용 범위를 sim 에서 재서 고칠 것.
+    진행도는 예전 눈금 (n_act 684) 을 써서 t3cs2 7999 에서 이어 학습 (관측 칸 그대로, 복귀 구간 진행도 1 -> 1.67)."""
+    rewards: RewardsCfg = P4HtRRewards()
+    ret_s: float = 4.0
+    ret_tol_mm: float = 8.0         # smoke (256): 규칙 복귀 끝 손 안 자세 중앙 3.8 mm·3.7°, p90 10.7 mm·14.9°, 6 mm·6° 통과 58 % -> 8 mm·8° (규칙 수준은 되게)
+    ret_tol_deg: float = 8.0
+    prog_n_act: int | None = 684
+
+
+@configclass
+class Grasp4PressP4Ht3cR2EnvCfg(Grasp4PressP4Ht3cREnvCfg):
+    """P4H_t3cR2 (2026-12-21 17:50): P4Ht3cR 과 같고 보상만 P4HtR2 (복귀 길잡이 폭 15, 세기 1.0·0.5)."""
+    rewards: RewardsCfg = P4HtR2Rewards()
+
+
+@configclass
+class Grasp4PressP4Ht3cR2hEnvCfg(Grasp4PressP4Ht3cREnvCfg):
+    """P4H_t3cR2h (2026-12-21 19:00): P4Ht3cR2 와 같고 보상만 P4HtR2h (복귀 구간 heat · peak4 끔)."""
+    rewards: RewardsCfg = P4HtR2hRewards()
+
+
+@configclass
+class Grasp4PressP4Ht3cR3EnvCfg(Grasp4PressP4Ht3cREnvCfg):
+    """P4H_t3cR3 (2026-12-21 19:30, 사용자: "손의 각도는 무조건 다음 시퀀스 시작 동작으로, 피펫 6DoF 는 얼추"):
+    P4Ht3cR2 에서 하나만 바꿈 - 복귀 구간에는 정책 행동을 끄고 손 목표 20 관절을 규칙으로 시작 목표 (rdy_push_tip) 에 0.5 s 램프.
+    근거: R2z (처음부터) · R · R2f 모두 끝 손 목표 차이 26° 에서 안 내려옴 (자유 검지로 추측) -> 복귀 통과 0 %, 성공 +100 이 한 번도 안 나옴.
+    손 모양은 구조로 보장 (목표 차이 0°), 피펫 자세 (8 mm·8°) 는 대기·누르기 동안 덜 옮기기로 배워야 함. 복귀 구간 전류는 정책이 바꿀 수 없음.
+    예측: 복귀 통과 > 0 %, 대기 중 피펫 이동 11.9 mm 에서 줄어듦, 누르기 성공은 처음엔 떨어질 수 있음."""
+    rewards: RewardsCfg = P4HtR2Rewards()
+    ret_rule: bool = True
+
+
+@configclass
+class Grasp4PressP4Ht3cR3TEnvCfg(Grasp4PressP4Ht3cR3EnvCfg):
+    """P4H_t3cR3T (2026-12-22, 평가 전용, 깔때기 측정): P4Ht3cR3 + 복귀 끝 뒤 규칙 뒷부분 5 s (env_cfg tail_seq: 1 s 멈춤 (팔 이동 자리) -> rdy_push_button -> regrasp1 -> regrasp0 -> 1 s 멈춤).
+    묻는 것: 정책마다 다른 복귀 끝 피펫 자세가 regrasp0 (검지 갈고리 + 중력) 뒤에 한 곳으로 모이나 (깔때기), 아니면 차이가 그대로 남나.
+    관측·행동 크기는 R3 와 같아 R3 · t3cs2 checkpoint 를 그대로 쓴다."""
+    tail_s: float = 5.0
+
+
+@configclass
+class Grasp4PressP4Ht3cIEnvCfg(Grasp4PressP4Ht3cEnvCfg):
+    """P4H_t3cI (2026-12-22 16:00, 사용자 승인): 실기 결과 반영, P4Ht3c 에서 두 가지를 같이 바꿈 (둘 다 실기에서 해롭거나 없던 것).
+    1) 검지 고정 (index_rule): 12-22 실기에서 정책 검지가 관측과 무관하게 감겨 (J1 +27~32°, 300 mA 상한) 피펫을 옆으로 밀어 거치대 3/3 실패.
+       sim 에서 검지만 고정하면 (S600s2, INDEX_RULE=1) 성공 95.2 -> 84.2 % -> 처음부터 검지 없이 배우게 한다.
+    2) 성공 판정 3지 접촉 하한 3 -> 0 (rr0c 와 같음): 실기에서 규칙도 1 순위도 중지만 닿음 (약지·소지 떠 있음). 규칙은 그 상태로 거치대 OK.
+    처음부터 학습. 예측: 성공 ~95 % 회복, 검지 토크 규칙 수준 (~0.7), 약지 접촉 감소, 대기 중 피펫 이동 감소 (3지 접촉 위해 옮길 이유 없음)."""
+    index_rule: bool = True
+    succ_min_three_contacts: int | None = 0

@@ -267,6 +267,15 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                     for kk, vv in (("t4_press", u.ep_t4_press[ids] / u.ep_n_press[ids]), ("t4_rest", u.ep_t4_rest[ids] / u.ep_n_rest[ids].clamp(min=1)),
                                    ("dt4", u.ep_dt4[ids] / (u.ep_n_press[ids] + u.ep_n_rest[ids]).clamp(min=1))):
                         rec.setdefault(kk, torch.full((N,), float("nan"), device=u.device))[ids] = vv
+                if getattr(u, "ret_on", False) and hasattr(u, "ret_hold"):  # 12-21 P4HtR: 누르기 성공 / 복귀 유지 / 끝 순간 손 목표 차·손 안 자세 오차
+                    for kk, vv in (("click_succ", u.click_succ_end[ids].float()), ("ret_ok", u.ret_ok_end[ids].float()), ("ret_jerr_deg", u.ret_jerr_deg[ids]),
+                                   ("ret_pose_mm", u.pose_err_mm[ids]), ("ret_pose_deg", u.pose_err_deg[ids]), ("ret_hold_s", u.ret_hold[ids].float() * u.step_dt)):
+                        rec.setdefault(kk, torch.full((N,), float("nan"), device=u.device))[ids] = vv
+                if getattr(u, "tail_on", False) and hasattr(u, "tail_p0"):  # 12-22 깔때기 측정: 복귀 끝 / 뒷부분 끝 손바닥 기준 피펫 자세, 복귀 판정 (복귀 끝 순간), 끝 z
+                    z_ = u.pipette_pose()[0][ids, 2] - u.z0[ids]
+                    for kk, vv in (("tail_p0", u.tail_p0[ids]), ("tail_q0", u.tail_q0[ids]), ("tail_p1", u.tail_p1[ids]), ("tail_q1", u.tail_q1[ids]),
+                                   ("tail_ok0", u.tail_ok0[ids].float()[:, None]), ("tail_dz", z_[:, None])):
+                        rec.setdefault(kk, torch.full((N, vv.shape[1]), float("nan"), device=u.device))[ids] = vv
                 for k, v in u.dr.items():                                    # 도메인 랜덤화 값 (구간 나누기)
                     rec.setdefault("dr_" + k, torch.full((N,), float("nan"), device=u.device))[ids] = v[ids].float()
             orig(env_ids)
@@ -288,6 +297,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             tr_k = torch.full((T, N), -1.0, device=u.device)
             tr_c = torch.full((T, N), -1.0, device=u.device)                 # 피펫에 닿은 3지 (중지·약지·소지) 수 (click.yaml contact_threshold_n)
             tr_f = torch.full((T, N, 5), float("nan"), device=u.device)      # 손가락별 피펫 접촉력 [N] (엄지..소지) — 3rd sprint: 누르기 준비 자세에서 2지가 파지에 관여하나
+            tr_hd = torch.full((T, N), float("nan"), device=u.device)        # 12-21 P4Ht4h: 검지 ~ 피펫 catch 점 거리 [m] (env.index_hook_dist)
             from pipet_regrasp.click import THREE
             tr_h3 = torch.full((T, N), float("nan"), device=u.device)       # 2026-12-03 (H3T): step 의 3지 mean (τ/τ_ref)² (토크 벌점과 같은 값)
             tr_t3 = torch.full((T, N), float("nan"), device=u.device)       # 마지막 물리 step 의 3지 Σ|τ| [N·m]
@@ -301,6 +311,16 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             tr_pj = torch.full((T, N, u.pip.data.joint_pos.torch.shape[1]), float("nan"), device=u.device)
             tr_tc = torch.full((T, N, u.n_tact), float("nan"), device=u.device)
             tr_tv = torch.full((T, N, 3), float("nan"), device=u.device)    # 12-10: 엄지 끝 -> 버튼 누르는 점 (손바닥 좌표) [m]
+        # 12-28: WAIT_SKIP="10,30" = 시작 10 step 뒤 시각을 30 step 건너뛴다 (누르기 전 대기 2 초 -> 0.5 초, 실행기 --wait 0.5 와 같은 꼴: 관측·행동이 같은 새 시각을 본다)
+        if os.environ.get("WAIT_SKIP"):
+            _n, _s = (int(v) for v in os.environ["WAIT_SKIP"].split(","))
+            _go, _k0 = u._get_observations, int(getattr(u, "k_start", 0))
+            def _obs_skip():
+                b = u.episode_length_buf
+                b[:] = torch.where(b == _k0 + _n, b + _s, b)
+                return _go()
+            u._get_observations = _obs_skip
+            print(f"[eval] 대기 건너뛰기: step {_k0} + {_n} 에서 {_s} step")
         obs = env.get_observations()
         with torch.inference_mode():
             for it in range(T):
@@ -320,6 +340,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                     n3 = (u.finger_force()[:, THREE] > u.click_cfg["contact_threshold_n"]).float().sum(-1)
                     tr_c[it] = torch.where(live, n3, tr_c[it])
                     tr_f[it] = torch.where(live[:, None], u.finger_force(), tr_f[it])
+                    if hasattr(u, "index_hook_dist"):
+                        tr_hd[it] = torch.where(live, u.index_hook_dist(), tr_hd[it])
                     tr_h3[it] = torch.where(live, u.heat3_acc, tr_h3[it])
                     t3 = u.robot.data.applied_torque.torch[:, u.hand_idx][:, 8:].abs().sum(-1)
                     tr_t3[it] = torch.where(live, t3, tr_t3[it])
@@ -361,6 +383,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             if v.size == 0:                                                  # 성공이 없으면 tilt_at_succ 는 전부 nan
                 continue
             print("%-13s (성공만) 평균 %.2f  중앙 %.2f  p10 %.2f  p90 %.2f  최대 %.2f" % (k, v.mean(), np.median(v), *np.percentile(v, [10, 90]), v.max()))
+        if "ret_ok" in r:                                                    # 12-21 P4HtR
+            print("== 복귀: 누르기 성공 %.1f %% | 복귀 유지 %.1f %% | 둘 다 %.1f %% | 끝 순간 손 목표 차 중앙 %.1f° p90 %.1f° | 손 안 자세 중앙 %.1f mm %.1f° p90 %.1f mm %.1f°"
+                  % (100 * np.nanmean(r["click_succ"]), 100 * np.nanmean(r["ret_ok"]), 100 * ok.mean(), np.nanmedian(r["ret_jerr_deg"]), np.nanpercentile(r["ret_jerr_deg"], 90),
+                     np.nanmedian(r["ret_pose_mm"]), np.nanmedian(r["ret_pose_deg"]), np.nanpercentile(r["ret_pose_mm"], 90), np.nanpercentile(r["ret_pose_deg"], 90)))
         if "pose_mm" in r:                                                   # H 계열 지표 (1 순위 6DoF 오차): 전 에피소드 (실패 포함) 중앙 / 평균
             print("== 6DoF: 오차 위치 중앙 %.1f mm 평균 %.1f | 자세 중앙 %.1f° 평균 %.1f | 범위 안 비율 평균 %.1f %% | 누르는 동안 최대 오차 중앙 %.1f mm %.1f° | 누르는 동안 범위 안 %.1f %%"
                   % (np.nanmedian(r["pose_mm"]), np.nanmean(r["pose_mm"]), np.nanmedian(r["pose_deg"]), np.nanmean(r["pose_deg"]), 100 * np.nanmean(r["pose_in"]),
@@ -413,7 +439,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                                 pj=tr_pj[:nT].cpu().numpy(), tact=tr_tc[:nT].cpu().numpy(), tipvec=tr_tv[:nT].cpu().numpy(), btn=tr_b[:nT].cpu().numpy(), k=tr_k[:nT].cpu().numpy(),
                                 ff=tr_f[:nT].cpu().numpy(), p=tr_p[:nT].cpu().numpy(), q=tr_q[:nT].cpu().numpy(), success=r["success"], fail=r["fail"],
                                 n_policy=u.n_policy, step_dt=u.step_dt, pressed_m=u.click_cfg["pressed_m"], tp=u.pose_tp.expand(N, 3).cpu().numpy(), tq=u.pose_tq.expand(N, 4).cpu().numpy())
-            np.savez_compressed(out, p=tr_p.cpu().numpy(), q=tr_q.cpu().numpy(), btn=tr_b.cpu().numpy(), k=tr_k.cpu().numpy(), n3=tr_c.cpu().numpy(), ff=tr_f.cpu().numpy(), h3=tr_h3.cpu().numpy(), t3=tr_t3.cpu().numpy(), wf=tr_wf.cpu().numpy(), wt=tr_wt.cpu().numpy(),
+            np.savez_compressed(out, p=tr_p.cpu().numpy(), q=tr_q.cpu().numpy(), btn=tr_b.cpu().numpy(), k=tr_k.cpu().numpy(), n3=tr_c.cpu().numpy(), ff=tr_f.cpu().numpy(), hd=tr_hd.cpu().numpy(), h3=tr_h3.cpu().numpy(), t3=tr_t3.cpu().numpy(), wf=tr_wf.cpu().numpy(), wt=tr_wt.cpu().numpy(),
                                 success=r["success"], fail=r["fail"], n_policy=u.n_policy, k0=u._k0(), step_dt=u.step_dt,
                                 pressed_m=u.click_cfg["pressed_m"])
             print("[pose] 자세 궤적:", out)

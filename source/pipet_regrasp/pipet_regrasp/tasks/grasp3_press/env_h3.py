@@ -24,6 +24,13 @@ class Grasp3PressH3Env(Grasp3PressEnv):
         snap = torch.load(cfg.h2_snapshot, map_location=dev)
         self.snap = {k: v.to(dev) for k, v in snap.items() if torch.is_tensor(v)}
         self.n_snap = int(self.snap["joint_pos"].shape[0])
+        # 12-20: 시작 상태 뽑기 가중치 (기본 None = 고르게). 어려운 시작 (teacher 가 자주 실패) 을 학습 때 더 자주
+        swf = getattr(cfg, "snap_weight_file", None)
+        self.snap_w = None
+        if swf:
+            self.snap_w = torch.load(swf, map_location=dev).float()
+            assert self.snap_w.shape[0] == self.n_snap
+            print("[H3] 시작 상태 가중치 %s (최대/최소 %.1f)" % (swf, float(self.snap_w.max() / self.snap_w.min())))
         # 시작 step: 기본 n_policy (604, 대기 끝). 2026-12-01 사용자: 전환을 누르기 준비 자세 도착 (564 = 26.2 s) 으로 당겨 π3 가 대기 2 초 동안 자세를 바로잡게 (env.h3_k_start=564 + 그 시각 저장본)
         self.k_start = self.n_policy if cfg.h3_k_start is None else int(cfg.h3_k_start)
         assert int(snap["k"]) == self.k_start, "저장한 상태의 시각 %s != 시작 step %d" % (snap["k"], self.k_start)
@@ -100,6 +107,8 @@ class Grasp3PressH3Env(Grasp3PressEnv):
     def _restore(self, ids):
         n, S = len(ids), self.snap
         j = torch.randint(0, self.n_snap, (n,), device=self.device)
+        if getattr(self, "snap_w", None) is not None:
+            j = torch.multinomial(self.snap_w, n, replacement=True)
         so = getattr(self, "snap_override", None)                        # 12-18 엄지 전수 탐색 (scripts/rsl_rl/thumb_sweep_1218.py): 시작 상태 표의 줄을 env 마다 고정. 기본 None = 무작위
         if so is not None:
             j = so[ids]
@@ -126,6 +135,10 @@ class Grasp3PressH3Env(Grasp3PressEnv):
         # OLD_THUMB_BASE=1 이면 예전대로
         if hasattr(self, "_thumb_base") and os.environ.get("OLD_THUMB_BASE", "0") != "1":
             self._thumb_base[ids] = self.hand_target[ids, :4]
+        if getattr(self, "ret_on", False):                               # 12-21 P4HtR: 복귀 목표 = 시작 (저장본) 손 목표
+            if not hasattr(self, "ret_q0"):
+                self.ret_q0 = self.hand_target.clone()
+            self.ret_q0[ids] = self.hand_target[ids]
         if getattr(self, "tact_cons", False):                            # 저장본의 촉각 EMA·이력은 net 모델 값 -> 0 에서 시작
             self.tact_ema[ids] = 0.0
             self.hist[ids, :, 40:40 + self.n_tact] = 0.0

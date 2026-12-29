@@ -54,3 +54,45 @@ class Hold3Rewards(RewardsCfg):
     w_ti_contact: float = 0.02
     w_pose_dead: float = 0.01
     pose_dead_rad: float = 0.1
+
+
+@configclass
+class RG1Rewards(RewardsCfg):
+    """RG 1 단계 (2026-12-22 사용자 승인, 계획서 artifact 7cXMCb1BRjNPi5EEJa8y1P): 규칙 재파지 (11.5 s) 를 5 s 로 줄인 기준 동작 위 residual.
+    손 안 피펫을 규칙 끝 자세로 + 전류·열은 처음부터 (사용자: "최대한"). 열은 두 갈래: 매 step 작은 벌점 (규칙이면 에피소드 합 약 -1) 과
+    성공했을 때만 주는 효율 보너스 (12-17 P4Hs: 성공을 팔아 전류를 아끼지 못하게)."""
+    name: str = "RG1"
+    succ_reward: float = 5.0
+    fail_penalty: float = 3.0
+    w_pose_pos: float = 0.04
+    pose_pos_scale_m: float = 0.003
+    w_pose_rot: float = 0.02
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 5.0
+    w_inhand_vel: float = 0.005
+    w_action_rate: float = 0.001
+    heat_lambda: float = 0.15            # 규칙 1 배 수준 (H 0.074) 이면 5 s 합 약 -1.1
+    w_eff_bonus: float = 3.0
+    heat_H_rule: float = 0.074           # 규칙 1 배 (11.6 s) 의 H, logs/rg/base_1x.log. 5 s 로 줄인 규칙은 0.044
+    heat_p: float = 1.0
+
+
+@configclass
+class RG2Rewards(RewardsCfg):
+    """RG 2 단계: 1 단계 + 다음 규칙 동작 (rdy_tip_insert -> 팁 위로 -> 다시 쥐기) 끝의 노즐로 연결 성공을 판정."""
+    name: str = "RG2"
+    succ_reward: float = 8.0
+    fail_penalty: float = 3.0
+    w_pose_pos: float = 0.04
+    pose_pos_scale_m: float = 0.003
+    w_pose_rot: float = 0.02
+    pose_rot_scale_deg: float = 5.0
+    pose_coarse: float = 5.0
+    w_inhand_vel: float = 0.005
+    w_action_rate: float = 0.001
+    heat_lambda: float = 0.15            # 규칙 1 배 수준 (H 0.074) 이면 5 s 합 약 -1.1
+    w_eff_bonus: float = 3.0
+    heat_H_rule: float = 0.074           # 규칙 1 배 (11.6 s) 의 H, logs/rg/base_1x.log. 5 s 로 줄인 규칙은 0.044
+    heat_p: float = 1.0
+    w_rg_pose_ok: float = 2.0
+    w_rg_noz: float = 2.0

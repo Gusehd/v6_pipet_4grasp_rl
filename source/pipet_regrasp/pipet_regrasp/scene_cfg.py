@@ -87,7 +87,7 @@ ROBOT_CFG = ArticulationCfg(
         "hand": ImplicitActuatorCfg(joint_names_expr=["rh_F0[1-5]_J0[1-4]"], stiffness=HAND_ACT["stiffness"],
                                     damping=HAND_ACT["damping"], effort_limit_sim=HAND_ACT["effort_limit"],
                                     velocity_limit_sim=HAND_ACT["velocity_limit"],
-                                    friction=HAND["joint_friction_nm"],
+                                    friction=HAND_ACT.get("friction", HAND["joint_friction_nm"]),   # 12-28: HAND_ACT_SET="friction=0.05" 로 덮을 수 있게 (기본값 그대로)
                                     armature=HAND_ACT["armature"]),
     },
     soft_joint_pos_limit_factor=1.0,

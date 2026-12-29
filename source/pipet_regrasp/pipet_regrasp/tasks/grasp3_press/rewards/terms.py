@@ -34,7 +34,8 @@ class Shared:
 
     @property
     def in_click(self):                                                  # 딸깍 구간의 step 인가 (N,) 0/1
-        return self._get("in_click", lambda: (self.env.episode_length_buf > self.env.n_policy).float())
+        e = self.env                                                     # 12-21 P4HtR: 복귀 구간 (k > k_ret) 은 누르기 구간이 아니다 (끔이면 k_ret 이 아주 큼)
+        return self._get("in_click", lambda: ((e.episode_length_buf > e.n_policy) & (e.episode_length_buf <= getattr(e, "k_ret", 10 ** 9))).float())
 
     @property
     def depth(self):                                                     # 버튼 눌림 / 성공 기준 깊이, 0..1
@@ -255,6 +256,37 @@ def ring(env, rc, s):
     return rc.w_ring * f.clamp(0.0, 1.0) * env.pose_on
 
 
+@term("index_press", "w_index_press")
+def index_press(env, rc, s):
+    """P4Ht4i (12-21): 누르는 동안 검지가 피펫을 받치면 + (검지는 자유 관절인데 판정·보상에 쓸 이유가 없어 0.9 N 만 씀)."""
+    f = env.finger_force()[:, 1] / rc.index_press_ref_n                   # 검지
+    return rc.w_index_press * f.clamp(0.0, 1.0) * s.in_click
+
+
+@term("index_hook", "w_index_hook")
+def index_hook(env, rc, s):
+    """P4Ht4h (12-21 사용자): 쥘 때 검지를 걸던 자리 (헤드 아랫면 catch 점) 에 검지를 걸어 둔 채 누르기. 가까울수록, 닿아 있으면 더."""
+    on = (env.finger_force()[:, 1] > env.click_cfg["contact_threshold_n"]).float()
+    return rc.w_index_hook * torch.exp(-env.index_hook_dist() / rc.index_hook_scale_m) * (0.3 + 0.7 * on)
+
+
+@term("ret_pose", "w_ret_pose")
+def ret_pose(env, rc, s):
+    """12-21 P4HtR: 복귀 구간에 손 안 피펫 자세를 시작 자세로 (위치·각도 오차 exp)."""
+    if not hasattr(env, "in_ret"):
+        return torch.zeros(env.num_envs, device=env.device)
+    pm, pd = torch.nan_to_num(env.pose_err_mm, nan=1e3), torch.nan_to_num(env.pose_err_deg, nan=1e3)
+    return rc.w_ret_pose * torch.exp(-pm / rc.ret_pose_scale_mm) * torch.exp(-pd / rc.ret_pose_scale_deg) * env.in_ret.float()
+
+
+@term("ret_joint", "w_ret_joint")
+def ret_joint(env, rc, s):
+    """12-21 P4HtR: 복귀 구간에 손 목표를 시작 목표 (다음 규칙 모션이 이어받을 rdy_push_tip) 로 (최대 관절 차 exp)."""
+    if not hasattr(env, "in_ret"):
+        return torch.zeros(env.num_envs, device=env.device)
+    return rc.w_ret_joint * torch.exp(-env.ret_jerr_deg / rc.ret_joint_scale_deg) * env.in_ret.float()
+
+
 @term("click_ok", "w_click_ok")
 def click_ok(env, rc, s):
     return rc.w_click_ok * env.ck_now_ok * s.in_click
@@ -337,3 +369,15 @@ def compute_terms(env) -> dict:
 def face_hold(env, rc, s):
     """P4H: 버튼 누르는 점을 엄지가 누를 수 있는 자리 (손바닥 기준 시작 자리) 에 두기. 끌어당기든 밀든 거리로만."""
     return rc.w_face_hold * torch.exp(-env.face_err_mm * 1e-3 / rc.face_hold_scale_m)
+
+
+@term("rg_pose_ok", "w_rg_pose_ok")
+def rg_pose_ok(env, rc, s):
+    """RG 2 단계 (12-22): 정책 구간이 끝나는 step 에 손 안 자세가 목표 범위에 머물렀으면 한 번."""
+    return rc.w_rg_pose_ok * (env.pose_ok & (env.episode_length_buf == env.k_pol)).float()
+
+
+@term("rg_noz", "w_rg_noz")
+def rg_noz(env, rc, s):
+    """RG 2 단계 (12-22): 다음 규칙 동작까지 돌린 끝에서 노즐이 팁 위 중심에 가까울수록 한 번."""
+    return rc.w_rg_noz * torch.exp(-env.g_e / rc.rg_noz_mm) * (env.click_done & ~env.failed).float()

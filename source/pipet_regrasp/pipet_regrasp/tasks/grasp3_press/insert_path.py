@@ -64,7 +64,7 @@ class Seg:
         return self.path(s), self.sl(s)
 
 
-def schedule():
+def schedule(t_grasp4_end=None):
     """(팔 구간 목록, 손 키프레임 목록, 이름 붙은 시각 dict). 시각은 쥐기 시작부터 [s] (env_cfg reference 와 같은 눈금)."""
     segs, marks = [], {}
     cur = ["lifting"]
@@ -86,7 +86,7 @@ def schedule():
 
     c4 = {"cur": 400.0}
     hand = []
-    t = T_GRASP4_END                                                     # st_tip_turn
+    t = T_GRASP4_END if t_grasp4_end is None else float(t_grasp4_end)     # st_tip_turn (12-22 RG: 재파지를 빨리 감으면 앞당겨진다)
     hand += [(t + 1.5, "rdy_tip_insert", c4)]
     t = movel("rdy_tip_insert", t + 1.7, 50)
     t = movel("move_tip", t, 100)                                        # st_tip_ready

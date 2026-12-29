@@ -64,7 +64,7 @@ def check_snap(env, u, c, b):
         if e.max() > d_obs:
             d_obs, worst = float(e.max()), int(e.argmax())
         d_hist = max(d_hist, float(np.abs(r.hist.reshape(-1) - np_(obs["hist"][0])).max()))
-        obs, _, te, tr, _ = env.step(torch.tensor(r.prev_action, dtype=torch.float32, device=u.device)[None])
+        obs, _, te, tr, _ = env.step(torch.tensor(r.act_raw, dtype=torch.float32, device=u.device)[None])
         n += 1
         if bool(te[0] | tr[0]):
             break
@@ -119,6 +119,10 @@ def main():
              residual_thumb_scale=float(getattr(c, "residual_thumb_scale", 1.0)))
     b.update(free_joints=[int(j) for j in getattr(c, "free_joints", ())], free_delta_rad=float(getattr(c, "free_delta_rad", 0.0)),   # P4H (12-11)
              start_push3_deg=float(getattr(c, "start_push3_deg", 0.0)))
+    if getattr(c, "index_rule", False):                                  # 12-22 P4Ht3cI: 검지 행동 0 (실행기 PolicyRunner.index_rule)
+        b.update(index_rule=True)
+    if hasattr(u, "win") and hasattr(u, "k_pol"):                        # 12-23 RG 재파지: 행동 배율, 정책 끝 step, 촉각은 늘 0
+        b.update(win=L(u.win), k_pol=int(u.k_pol), tactile_off=float(c.dr_tact_drop) >= 1.0)
     if getattr(c, "thumb_rule_push4", None) is not None:                 # P4H_rr (12-16)
         b.update(thumb_rule_push4=[float(v) for v in c.thumb_rule_push4], thumb_res_rad=float(c.thumb_res_rad))
     snap = getattr(u, "snap", None)
@@ -141,7 +145,7 @@ def main():
     print("[bundle] %s: %d step (쥐기 시작 %d, 딸깍 %d), 참조 %s" % (args.out, b["n_act"], k0, b["n_policy"], tuple(u.ref.shape)))
     if args.check and snap is not None:
         for _ in range(8):                                               # 놓쳐서 일찍 끝나면 딸깍 구간을 못 보니, 끝까지 간 에피소드가 나올 때까지
-            if check_snap(env, u, c, b) >= b["n_act"] - b["k_snap"]:
+            if check_snap(env, u, c, b) >= b.get("k_pol", b["n_act"]) - b["k_snap"]:
                 break
     elif args.check:
         r = PolicyRunner(args.out)

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Sequence
 
 import numpy as np
@@ -140,6 +141,29 @@ class Grasp3PressEnv(DirectRLEnv):
         # 딸깍 방식 (env_cfg click_mode, 2026-11-21 사용자 결정): "policy" 면 딸깍 구간에도 정책이 손을 움직인다 (n_act = 에피소드 전체)
         self.policy_click = cfg.click_mode == "policy"
         self.n_act = int(self.max_episode_length) if self.policy_click else self.n_policy
+        # 12-21 P4HtR: 복귀 구간 시작 step (누르기 끝). 끔이면 아주 큰 값
+        self.ret_on = float(getattr(cfg, "ret_s", 0.0)) > 0
+        self.k_ret = self.n_policy + int(round(cfg.ret_press_s / self.step_dt)) if self.ret_on else 10 ** 9
+        self.n_ret_hold = max(1, int(round(getattr(cfg, "ret_hold_s", 1.0) / self.step_dt)))
+        self.tail_on = float(getattr(cfg, "tail_s", 0.0)) > 0 and self.ret_on   # 12-22 깔때기 측정: 복귀 끝 (k_tail) 뒤 규칙 뒷부분
+        if self.tail_on:
+            self.k_tail = self.k_ret + int(round(cfg.ret_s / self.step_dt))
+            A, W, prev = [], [], None
+            for name, dur in cfg.tail_seq:
+                n = max(1, int(round(dur / self.step_dt)))
+                P = None if name == "hold" else self.demo.hand_rad(name)
+                for i in range(n):
+                    s_ = smooth((i + 1) / n)
+                    if P is None:
+                        A.append(prev if prev is not None else np.zeros(20)); W.append(0.0 if prev is None else 1.0)
+                    elif prev is None:
+                        A.append(P); W.append(s_)
+                    else:
+                        A.append(prev + (P - prev) * s_); W.append(1.0)
+                if P is not None:
+                    prev = P
+            self.tail_ref = torch.tensor(np.array(A), dtype=torch.float32, device=self.device)
+            self.tail_w = torch.tensor(W, dtype=torch.float32, device=self.device)
         self.ref = self._reference()                           # (n_act + 1, 20) 정책 step 별 참조 손 자세
         self.q_ready = self.ref[0].clone()
         if cfg.friction_pad is not None or cfg.friction_link is not None or cfg.friction_pipette is not None:
@@ -373,6 +397,11 @@ class Grasp3PressEnv(DirectRLEnv):
                     q[self.click_j] += math.radians(self.click_cfg["click_delta_deg"]) * sc * self.cfg.click_ref_scale
                 q = np.clip(q, self.demo.lower, self.demo.upper)
             out.append(q)
+        if self.ret_on and self.k_ret < len(out):                       # 12-21 P4HtR: 복귀 구간 참조 = 누르기 끝 참조 -> 누르기 시작 참조 (rdy_push_tip), ret_ramp_s 동안
+            qa, qb = out[self.k_ret], out[self.n_policy]
+            for k in range(self.k_ret + 1, len(out)):
+                w = smooth(min(1.0, (k - self.k_ret) * self.step_dt / max(1e-6, self.cfg.ret_ramp_s)))
+                out[k] = np.clip(qa + (qb - qa) * w, self.demo.lower, self.demo.upper)
         return torch.tensor(np.array(out), dtype=torch.float32, device=self.device)
 
     # ---------- 호스트 인터페이스 (click.py 함수용) ----------
@@ -381,6 +410,22 @@ class Grasp3PressEnv(DirectRLEnv):
 
     def body_quat(self, i):
         return self.robot.data.body_quat_w.torch[:, i]
+
+    def index_hook_dist(self):
+        """12-21 P4Ht4h: 검지 (Finger02 Link03~05 원점 중 가장 가까운 것) 와 피펫 catch 점 (쥘 때 검지를 거는 헤드 아랫면, sim_lab.yaml catch_m) 사이 거리 [m], (N,).
+        catch_m 은 layout.pipette_home 의 틀: 피펫 world 회전 = Rz(yaw + off), catch 오프셋 = Rz(yaw) c -> 피펫 root 좌표 = Rz(-off) c (off = scene.yaml pipette_yaw_offset_deg)."""
+        if not hasattr(self, "_hook_local"):
+            from pipet_regrasp.demo import load_yaml
+            from pipet_regrasp.pipette_variant import load as _variant
+            c = _variant().get("catch_m", load_yaml("configs", "pipette.yaml")["hook_under_m"])
+            off = math.radians(load_yaml("configs", "scene.yaml").get("pipette_yaw_offset_deg", 0.0))
+            co, si = math.cos(-off), math.sin(-off)
+            self._hook_local = torch.tensor([co * c[0] - si * c[1], si * c[0] + co * c[1], c[2]], device=self.device)
+            bn = self.robot.body_names
+            self._hook_links = [bn.index("rh_Finger02_Link0%d" % k) for k in (3, 4, 5)]
+        p, q = self.pipette_pose()
+        cw = p + quat_apply(q, self._hook_local.expand_as(p))
+        return torch.stack([(self.body_pos(i) - cw).norm(dim=-1) for i in self._hook_links], -1).min(-1).values
 
     def pipette_pose(self):
         return self.pip.data.root_pos_w.torch - self.scene.env_origins, self.pip.data.root_quat_w.torch
@@ -509,6 +554,9 @@ class Grasp3PressEnv(DirectRLEnv):
         if self.cfg.policy_fingers == "three":                           # O 계열: 엄지·검지는 티칭 동작 (참조) 그대로
             a = a.clone()
             a[:, :8] = 0.0
+        if os.environ.get("INDEX_RULE") == "1" or getattr(self.cfg, "index_rule", False):   # cfg.index_rule (12-22 P4Ht3cI) = 학습 때부터                          # 12-22 평가 전용 (실기 검지 밀기): 검지 4 관절 행동 0 = 검지 목표가 시작 (규칙 rdy_push_tip) 그대로. 실행기 --index-rule 과 같음
+            a = a.clone()
+            a[:, 4:8] = 0.0
         k = self._phase_step()
         in_policy = k < self.n_act
         # 내려오는 동안 (approach_free False) 은 정책 행동을 0 으로 본다 = 정책 에피소드는 쥐기 시작부터 (실기: 내려온 뒤 정책을 켠다).
@@ -581,7 +629,12 @@ class Grasp3PressEnv(DirectRLEnv):
                 self._push4 = torch.tensor(p4, device=self.device)
             self._thumb_base = torch.where(first, self.hand_target[:, :4], self._thumb_base)   # 에피소드 첫 step: 시작 쥐기의 엄지 목표
             fd = self.cfg.free_delta_rad
-            step = (self._push4 - self._thumb_base).clamp(-fd, fd)
+            g4 = self._push4
+            if self.ret_on:                                              # 12-21 P4HtR: 복귀 구간에는 엄지 기준이 시작 목표 (rdy_push_tip) 로 돌아간다
+                if not hasattr(self, "ret_q0"):
+                    self.ret_q0 = self.hand_target.clone()
+                g4 = torch.where((k + 1 > self.k_ret)[:, None], self.ret_q0[:, :4], self._push4.expand_as(self._thumb_base))
+            step = (g4 - self._thumb_base).clamp(-fd, fd)
             self._thumb_base = torch.where((k + 1 > self.n_policy)[:, None], self._thumb_base + step, self._thumb_base)
             tgt = tgt.clone()
             tgt[:, :4] = self._thumb_base + a[:, :4] * self.cfg.thumb_res_rad
@@ -589,6 +642,20 @@ class Grasp3PressEnv(DirectRLEnv):
             if to is not None:
                 tgt[:, :4] = torch.where(to[1][:, None], self._thumb_base + to[0], tgt[:, :4])
         tgt = torch.max(torch.min(tgt, self.upper), self.lower)
+        if self.ret_on and getattr(self.cfg, "ret_rule", False):        # 12-21 P4Ht3cR3: 복귀 구간 손 목표 = 규칙 (정책 행동 무시). 누르기 끝 목표 -> 시작 목표 (rdy_push_tip), ret_ramp_s 동안
+            if not hasattr(self, "ret_q0"):
+                self.ret_q0 = self.hand_target.clone()
+            if not hasattr(self, "ret_qa"):
+                self.ret_qa = self.hand_target.clone()
+            self.ret_qa = torch.where((k == self.k_ret)[:, None], self.hand_target, self.ret_qa)
+            w = ((k + 1 - self.k_ret).float() * self.step_dt / max(1e-6, self.cfg.ret_ramp_s)).clamp(0.0, 1.0)
+            w = w ** 3 * (10.0 - 15.0 * w + 6.0 * w * w)
+            tgt = torch.where((k + 1 > self.k_ret)[:, None], self.ret_qa + (self.ret_q0 - self.ret_qa) * w[:, None], tgt)
+        if getattr(self, "tail_on", False):                              # 12-22 깔때기 측정: 복귀 끝 뒤 = 규칙 뒷부분 (시작 목표 ret_q0 -> tail_seq)
+            kt = k + 1 - self.k_tail
+            j = (kt - 1).clamp(min=0, max=self.tail_ref.shape[0] - 1)
+            tq = self.ret_q0 + (self.tail_ref[j] - self.ret_q0) * self.tail_w[j][:, None]
+            tgt = torch.where((kt > 0)[:, None], torch.max(torch.min(tq, self.upper), self.lower), tgt)
         self.hand_target = torch.where(in_policy[:, None], tgt, self.hand_target)
         self.prev_action = torch.where(in_policy[:, None], raw, self.prev_action)   # 관측에 들어가는 직전 행동 = 정책이 낸 값
         if self.has_ref_ma:                                              # 단계별 전류 상한 (규칙 기반 동작: 검지 800 mA 로 밀어 올리기, 400 mA 로 쥐기)
@@ -598,6 +665,16 @@ class Grasp3PressEnv(DirectRLEnv):
         start = k == self.n_policy
         if bool(start.any()):
             self._click_begin(start)
+        if self.ret_on:                                                  # 12-21 P4HtR: 복귀 구간 엄지 전류 = 손 기본 (300 mA)
+            back = k + 1 > self.k_ret
+            if bool(back.any()):
+                ma = self.goal_ma.clone()
+                ma[:, :4] = float(self.cfg.hand_current_ma) * self.dr["current"][:, None]
+                self.goal_ma = torch.where(back[:, None], ma, self.goal_ma)
+        if getattr(self, "tail_on", False):                              # 12-22 깔때기 측정: 뒷부분 전류 = 손 기본 (demo_1 의 regrasp 자세는 cur 지정 없음)
+            tl = k + 1 > self.k_tail
+            if bool(tl.any()):
+                self.goal_ma = torch.where(tl[:, None], float(self.cfg.hand_current_ma) * self.dr["current"][:, None].expand_as(self.goal_ma), self.goal_ma)
         self.substep = 0
         self.heat_acc.zero_()
         self.t4abs_acc.zero_()
@@ -695,8 +772,12 @@ class Grasp3PressEnv(DirectRLEnv):
         tau = self.robot.data.applied_torque.torch[:, self.hand_idx] / self.cfg.tau_ref_nm
         t2 = tau.square()
         hg = (~clicking).float() if getattr(self.cfg.rewards, "heat_rest_only", False) else 1.0   # 12-18 P4Htr: 누르기 구간 (딸깍) 에서는 발열 벌점 없음
+        hr = 1.0
+        if getattr(self.cfg.rewards, "heat_ret_off", False):              # 12-21 P4HtR2h: 복귀 구간 (k > k_ret) 의 토크는 heat · peak4 에 안 넣음
+            hr = (self.episode_length_buf <= self.k_ret).float()
+            hg = hg * hr
         self.heat_acc += (t2[:, self.heat_j] * self.heat_w).mean(-1) * hg / self.cfg.decimation
-        self.t4abs_acc += tau[:, 4:].abs() / self.cfg.decimation
+        self.t4abs_acc += tau[:, 4:].abs() * (hr[:, None] if torch.is_tensor(hr) else hr) / self.cfg.decimation
         self.ep_t2_j += t2 / self.cfg.decimation
         self.heat3_acc += t2[:, self.t3_sl].mean(-1) / self.cfg.decimation
         per_f = torch.stack([t2[:, f * 4:(f + 1) * 4].sum(-1) for f in range(5)], dim=-1)
@@ -784,7 +865,8 @@ class Grasp3PressEnv(DirectRLEnv):
         tip_vec = quat_apply(quat_conj(palm_q), face_w - tip)
         # 진행도: 쥐기 시작 = 0, 끝 = 1 (내려오는 동안은 0). 내려오기가 없으면 예전과 같다 (step / n_act)
         k0 = self._k0()
-        prog = ((self._phase_step() - k0).float() / (self.n_act - k0)).clamp(0.0, 1.0)[:, None]
+        pna = getattr(self.cfg, "prog_n_act", None) or self.n_act       # 12-21 P4HtR: 이어 학습은 예전 눈금 (복귀 구간에서 1 을 넘음)
+        prog = ((self._phase_step() - k0).float() / (pna - k0)).clamp(0.0, (self.n_act - k0) / (pna - k0))[:, None]
         clean = lambda x: torch.nan_to_num(x).clamp(-20.0, 20.0)         # noqa: E731
         # 예전 관측 132 (2026-11-18 direct_v6fr: actor = critic). teacher (특권 정보 정책) 입력으로도 쓴다
         full = clean(torch.cat([hq, hqd * 0.1, self.hand_target, tau, fs.clamp(max=20.0) * 0.1,
@@ -849,6 +931,17 @@ class Grasp3PressEnv(DirectRLEnv):
         self.ep_hold_steps += self.inhand_on
         if self.has_pose_target:
             self._pose_update(rp_, rq_)
+        if self.ret_on:                                                  # 12-21 P4HtR: 복귀 판정 (끝 ret_hold_s 동안 계속)
+            self._ret_update()
+        if getattr(self, "tail_on", False):                              # 12-22 깔때기 측정: 복귀 끝 (k_tail) 과 지금 (뒷부분 끝에서 읽음) 의 손바닥 기준 피펫 자세
+            if not hasattr(self, "tail_p0"):
+                self.tail_p0, self.tail_q0 = rp_.clone() * float("nan"), rq_.clone() * float("nan")
+                self.tail_ok0 = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+            at = self.episode_length_buf == self.k_tail
+            self.tail_p0 = torch.where(at[:, None], rp_, self.tail_p0)
+            self.tail_q0 = torch.where(at[:, None], rq_, self.tail_q0)
+            self.tail_ok0 = torch.where(at, self.ret_hold >= self.n_ret_hold, self.tail_ok0)
+            self.tail_p1, self.tail_q1 = rp_, rq_
         t = compute_terms(self)
         r = z.clone()
         for k, v in t.items():
@@ -868,6 +961,23 @@ class Grasp3PressEnv(DirectRLEnv):
         in_app = self.episode_length_buf * self.cfg.decimation <= self.n_app      # 내려오는 동안의 접촉 (없어야 한다)
         self.ep_app_force = torch.where(in_app, torch.max(self.ep_app_force, fmax), self.ep_app_force)
         return r
+
+    def _ret_update(self):
+        c = self.cfg
+        if not hasattr(self, "ret_hold"):
+            N = self.num_envs
+            self.ret_hold = torch.zeros(N, dtype=torch.long, device=self.device)
+            self.ret_ok_end = torch.zeros(N, dtype=torch.bool, device=self.device)
+            self.click_succ_end = torch.zeros(N, dtype=torch.bool, device=self.device)
+            if not hasattr(self, "ret_q0"):
+                self.ret_q0 = self.hand_target.clone()
+        k = self.episode_length_buf
+        self.in_ret = k > self.k_ret
+        self.ret_jerr_deg = torch.rad2deg((self.hand_target - self.ret_q0).abs().max(-1).values)
+        self.ret_qerr_deg = torch.rad2deg((self.hand_q - self.ret_q0).abs().max(-1).values)   # 실제 관절각 기준 (목표가 아니라)
+        pm, pd = torch.nan_to_num(self.pose_err_mm, nan=1e3), torch.nan_to_num(self.pose_err_deg, nan=1e3)
+        ok = self.in_ret & (pm < c.ret_tol_mm) & (pd < c.ret_tol_deg) & (self.ret_jerr_deg < c.ret_tol_j_deg)
+        self.ret_hold = torch.where(ok, self.ret_hold + 1, torch.zeros_like(self.ret_hold))
 
     def _pose_update(self, rp, rq):
         """정답 6DoF 대비 오차 (위치 mm, 자세 deg = 두 쿼터니언 사이 회전각) 와 에피소드 지표. pose 구간 = pose_k0 뒤, 에피소드가 이어지는 동안."""
@@ -917,7 +1027,17 @@ class Grasp3PressEnv(DirectRLEnv):
         self.click_done = k >= self.max_episode_length                   # 딸깍 구간까지 다 돎
         if self.cfg.success_ends:                                        # 성공 판정이 나면 바로 끝낸다 (남은 시간을 기다리지 않는다)
             self.click_done = self.click_done | self.success
+        if self.ret_on and hasattr(self, "ret_hold"):                    # 12-21 P4HtR: 끝에서 성공 = 누르기 성공 그리고 복귀 유지
+            end = self.click_done
+            rok = self.ret_hold >= self.n_ret_hold
+            self.click_succ_end = torch.where(end, self.success, self.click_succ_end)
+            self.ret_ok_end = torch.where(end, rok, self.ret_ok_end)
+            self.success = torch.where(end, self.success & rok, self.success)
         failed = (dropped | tilted | forced | bad) & ~self.click_done
+        if getattr(self, "tail_on", False):                              # 12-22 깔때기 측정: 뒷부분에서는 실패로 끝내지 않음 (끝 상태를 재려고)
+            failed = failed & (k <= self.k_tail)
+        if self.ret_on:                                                  # 12-21 P4HtR: 복귀 전에 실패로 끝나면 성공 아님 (누르기 성공 뒤 놓쳐도)
+            self.success = self.success & ~failed
         self.force_finger = torch.where(forced & failed, ff_chk.argmax(-1), self.force_finger)
         self.fail_in_click = failed & (k > self.n_policy)
         self.failed = failed                                             # 보상 (실패 벌점) 에서 쓴다
@@ -1014,6 +1134,9 @@ class Grasp3PressEnv(DirectRLEnv):
             log = {
                 # 최종 비교 지표 (2026-11-20 사용자): 성공률 (↑) · 토크 합 (↓) · 관절 피크 토크 최대 (↓)
                 "task/is_success": float(ok.mean()),
+                **({"task/click_success": float(self.click_succ_end[ids].float().mean()), "task/ret_ok": float(self.ret_ok_end[ids].float().mean()),
+                    "task/ret_jerr_deg": float(self.ret_jerr_deg[ids].mean()), "task/ret_qerr_deg": float(self.ret_qerr_deg[ids].mean()), "task/ret_pose_mm": float(torch.nan_to_num(self.pose_err_mm[ids]).mean())}
+                   if self.ret_on and hasattr(self, "ret_hold") else {}),
                 "task/torque_sum_nms": float(self.ep_tau_sum[ids].mean()),
                 "task/torque_peak_nm": float(self.ep_tau_peak[ids].max(-1).values.mean()),
                 "task/torque_sum_three_nms": float(self.ep_tau_j[ids][:, 8:].sum(-1).mean()),       # 중지·약지·소지 12 관절만
@@ -1098,6 +1221,10 @@ class Grasp3PressEnv(DirectRLEnv):
         self.force_over[ids] = 0.0
         self.z0[ids] = self.pip.data.default_root_pose.torch[ids, 2]
         self.success[ids] = False
+        if hasattr(self, "ret_hold"):
+            self.ret_hold[ids] = 0
+            self.ret_ok_end[ids] = False
+            self.click_succ_end[ids] = False
         if hasattr(self, "pose_need"):
             self.pose_need[ids] = True
         if hasattr(self, "p3_need"):
