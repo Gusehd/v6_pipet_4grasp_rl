@@ -45,6 +45,7 @@ N_WAIT, N_TOTAL = 40, 120          # 2 초 대기 뒤 누르기, 모두 6 초 (�
 RAMP_S = 0.5                       # 엄지 push_tip 램프 (CES hand.pose("push_tip", ms=500))
 FINGER_MA, THUMB_MA = 300.0, 800.0
 MAX_STEP_DEG = 15.0                # 4지 목표 한 step 변화 제한 (run_policy_core.py 와 같다)
+J2_MAX_DEG = 70.0                      # 12-28: 정상 60-65°, 버튼을 못 만난 회 75-77° (실기 5 회)
 
 # 키 -> 태그. 루프 동안 한 글자로 누른다 (엔터 필요 없음)
 KEYS = {
@@ -413,8 +414,8 @@ def main():
     ap.add_argument("--wait", type=float, default=2.0, help="12-28: 누르기 전 대기 [초] (기본 2.0 = 학습 때와 같음). 줄이면 정책 시각을 건너뛴다. sim 확인 전에는 쓰지 말 것")
     ap.add_argument("--tip-inserts", type=int, default=1, help="12-28 어긋난 자리 시험: 팁 끼우기를 같은 칸에서 이만큼 일부러 되풀이 (2 = 두 번). --tip-check 와 같이 못 쓴다")
     a = ap.parse_args()
-    if a.tip_inserts < 1 or (a.tip_inserts > 1 and (a.tip_check or not a.full)):
-        ap.error("--tip-inserts 는 1 이상, 2 이상이면 전체 순서에서만 쓰고 --tip-check 와 같이 못 쓴다")
+    if a.tip_inserts != 1:
+        ap.error("--tip-inserts 2 이상은 막았다 (12-28 실기: 이미 꽂힌 팁을 다시 눌러 피펫이 손에서 튀었다)")
     if not 0.1 <= a.wait <= 2.0:
         ap.error("--wait 는 0.1 ~ 2.0 초")
     if a.release_after < 0 or (a.release_after > 0 and (a.eject_ces or a.teach_thumb or a.regrasp_only)):
@@ -494,6 +495,19 @@ def main():
         f.write(" ".join(sys.argv) + "\n")
     print(f"[log] {out}/  (모드 {mode}{', 빈손' if a.empty else ''}{', dry-run' if a.dry_run else ''})")
     ask = (lambda q: True) if (a.yes or a.dry_run) else ms.confirm
+    def ask_next(q):                                                      # 12-28: 다음 회 묻기만 엔터 = 예 (ms.confirm 과 같은 멈춤 처리)
+        if a.yes or a.dry_run:
+            return True
+        ms.stop_point()
+        ms._STOP["in_confirm"] = True
+        try:
+            return input(f"[확인] {q} (엔터 = 예, n = 여기서 끝): ").strip().lower() not in ("n", "no", "ㅜ")
+        except KeyboardInterrupt:
+            if ms._STOP["req"]:
+                raise ms.SequenceExit()
+            raise
+        finally:
+            ms._STOP["in_confirm"] = False
 
     hand = ms.V6Hand(ms.make_link(a.dry_run), base_cur=ms.HAND_CUR)
     logger = None
@@ -571,7 +585,7 @@ def main():
                         if not auto:
                             input("[재파지만] 피펫을 손으로 잡은 뒤 엔터 -> 로봇 손을 폅니다: ")
                         hand.pose("ready", ms=1500)
-                        if why is not None or (n < a.runs and not ask("피펫을 거치대에 돌려놓았으면 다음 회를 할까요?")):
+                        if why is not None or (n < a.runs and not ask_next("피펫을 거치대에 돌려놓았으면 다음 회를 할까요?")):
                             break
                         continue
                     go = why is None and ask("이어서 팁 끼우기로 갈까요? (놓쳤거나 이상하면 n)")
@@ -630,7 +644,7 @@ def main():
                 placed = ask_placed(n)
                 place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
-                if n < a.runs and not ask("다음 회를 할까요?"):
+                if n < a.runs and not ask_next("다음 회를 할까요?"):
                     break
                 continue
             hand.pose(start if thumb_up else "rdy_push_tip", ms=1000)
@@ -654,8 +668,8 @@ def main():
                     tags = tagger.stop()
                 # 6. 버튼 판정 -> 엄지 복귀 -> 요약
                 j2 = float(q[2])
-                ok = j2 >= ms.EJECT_J2_OK_DEG
-                print(f"[button] 엄지 J2 {j2:.1f}° -> {'끝까지 눌림' if ok else '덜 눌림'} (기준 {ms.EJECT_J2_OK_DEG:g}°)")
+                ok = ms.EJECT_J2_OK_DEG <= j2 <= J2_MAX_DEG              # 12-28: 버튼을 못 만나면 엄지가 75-77° 까지 헛돈다 -> 위쪽 한계도 본다
+                print(f"[button] 엄지 J2 {j2:.1f}° -> {'끝까지 눌림' if ok else ('버튼을 못 만난 듯 (너무 굽음)' if j2 > J2_MAX_DEG else '덜 눌림')} (정상 {ms.EJECT_J2_OK_DEG:g}-{J2_MAX_DEG:g}°)")
                 goal = thumb_back(io, goal, start)
                 summary = "" if auto else input("팁이 빠졌나요? + 한 줄 요약 (예: o 그대로 / x 걸림, 엔터로 건너뜀): ").strip()
                 runs_w.writerow([n, mode, bname, int(a.empty), grip, f"{j2:.1f}", int(ok), why or "", len(tags), "; ".join(f"{t[0]:.1f}s {t[3]}" for t in tags), summary])
@@ -666,13 +680,13 @@ def main():
             else:
                 arm.movel("move_remove_tip", vel=100)
                 if not a.teach_thumb and not ok and not a.dry_run:        # 12-28: 덜 눌렸으면 팁이 남아 있을 수 있다 -> 거치대로 가기 전에 멈춘다
-                    input("[팁] 덜 눌렸다. 팁이 남아 있으면 손으로 빼고 엔터 -> 거치대로 갑니다: ")
+                    input("[팁] 버튼이 제대로 안 눌렸다. 팁이 남아 있으면 손으로 빼고 엔터 -> 거치대로 갑니다: ")
                 ms.st_return_lift(arm)
                 ms.st_place(arm, hand)
                 placed = ask_placed(n)
                 place_w.writerow([n, mode, bname, placed])
                 place_f.flush()
-            if n < a.runs and not ask("다음 회를 할까요?"):
+            if n < a.runs and not ask_next("다음 회를 할까요?"):
                 break
     except KeyboardInterrupt:
         print("\n중단 (Ctrl+C) - 손은 지금 목표를 붙잡고 있다")
