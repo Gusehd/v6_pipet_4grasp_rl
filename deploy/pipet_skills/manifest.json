@@ -1,0 +1,13 @@
+{
+ "made": "2026-12-30",
+ "source": {
+  "bundles/regrasp_RGSd": "deploy/bundles/RGSd",
+  "bundles/eject_S600s2": "deploy/bundles/P4H_t3cs27999_S600s2_tact0 (policy.pt 같음, bundle.json 에 index_rule=true 만 더함)"
+ },
+ "sha256": {
+  "bundles/regrasp_RGSd/policy.pt": "f56073245f0f47d39dfc946e56011dcab0f3f8031a7ce93a8289799a7c3952cf",
+  "bundles/regrasp_RGSd/bundle.json": "3b60d2196af8c2a44646571cf33d77dfaa8f0df2e4ef5a7d4a55c2b762484aa5",
+  "bundles/eject_S600s2/policy.pt": "abfa47c4b79e69ccff5807e31450128feb22c2e3d1c61e18cb914691f5f1f251",
+  "bundles/eject_S600s2/bundle.json": "fd72d50ccc867ff0d0678a29b5fb4d9141218b8719dffb77b7046b9fe81d0074"
+ }
+}
